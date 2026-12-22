@@ -120,6 +120,20 @@ describe("store del torneo", () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
+  it("rileggendo l'archivio dopo un'altra scheda l'avviso di mancato salvataggio sparisce", () => {
+    const { memory, storage } = memoryStorage(encodeTournament(empty));
+    const store = createTournamentStore(storage);
+    store.subscribe(vi.fn());
+    memory.isFull = true;
+    store.change((state) => state && recordScore(state, firstMatch, "score1", "7"));
+    expect(store.getSnapshot().saveFailed).toBe(true);
+    const changed = recordScore(empty, firstMatch, "score2", "11");
+
+    memory.changeFromAnotherTab(encodeTournament(changed));
+
+    expect(store.getSnapshot()).toEqual({ state: changed, saves: 0, saveFailed: false });
+  });
+
   it("smette di seguire le altre schede quando nessuno ascolta più", () => {
     const { memory, storage } = memoryStorage();
     const store = createTournamentStore(storage);

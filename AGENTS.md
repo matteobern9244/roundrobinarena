@@ -1,8 +1,8 @@
 # Round Robin Arena — istruzioni per gli agenti
 
-Web app (PWA) per tornei di ping pong all vs all, da 3 a 12 giocatori. Nessun backend: lo stato
-vive in `localStorage` (`pp-tournament-v1`, tema in `pp-theme`). L'SSR produce solo l'HTML
-iniziale.
+Web app (PWA) per tornei di ping pong all vs all, da 2 giocatori in su, senza massimo. Nessun
+backend: lo stato vive in `localStorage` (`pp-tournament-v1`, tema in `pp-theme`). L'SSR produce
+solo l'HTML iniziale.
 
 ## Stack
 
@@ -33,12 +33,17 @@ node .output/server/index.mjs      # prova la build di produzione su http://loca
 
 ## File chiave
 
-- `src/lib/tournament.ts` — dominio: algoritmo di Berger, classifica, punteggi (test accanto).
+- `src/lib/tournament.ts` — dominio: algoritmo di Berger, classifica, punteggi, modifiche al torneo
+  (ogni file di `src/lib` con della logica ha i test accanto).
+- `src/lib/tournament-store.ts` — stato unico del torneo e salvataggio; `tournament-storage.ts` è il
+  formato salvato, `browser-storage.ts` il `localStorage`.
+- `src/lib/roster-draft.ts`, `src/lib/player-names.ts` — bozza della rosa (rinomina o cambio) e
+  lettura degli elenchi incollati.
 - `src/hooks/useTournament.ts`, `src/hooks/useTheme.ts`, `src/hooks/useHydrated.ts` — stato e
-  lettura di API browser dopo l'idratazione.
+  lettura di API browser dopo l'idratazione; `useFlash.ts` per il «Salvato» a tempo.
 - `src/routes/` — solo definizioni `Route` (`__root.tsx` con meta e link, `index.tsx`, `tournament.tsx`);
   i componenti delle pagine stanno in `src/components/` (`RootLayout`, `NotFoundComponent`,
-  `setup/SetupPage`, `tournament/TournamentPage`).
+  `setup/SetupPage`, `tournament/TournamentPage`, `tournament/PlayersTab`).
 - `src/sw.ts`, `src/pwa-register.ts` — Service Worker e registrazione.
 - `vite.config.ts` — integrazione Nitro + PWA (leggere i commenti prima di toccarla).
 - Documentazione: `docs/architecture.md`, `docs/tournament-logic.md`, `CHANGELOG.md`.

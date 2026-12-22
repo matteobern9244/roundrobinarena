@@ -201,7 +201,8 @@
   @media (max-width: 640px) {
     input[type="text"],
     input[type="number"],
-    input:not([type]) {
+    input:not([type]),
+    textarea {
       font-size: 16px;
     }
   }
@@ -363,6 +364,66 @@
     border-radius: 50%;
     flex-shrink: 0;
     display: inline-block;
+  }
+
+  /* Pallino della rosa: il colore del giocatore arriva come `color` */
+  .roster-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: currentColor;
+    box-shadow: 0 0 10px color-mix(in oklab, currentColor 50%, transparent);
+  }
+
+  .roster-btn {
+    width: 100%;
+    min-height: 44px; /* touch target accessibile */
+    padding: 12px 0;
+    background: transparent;
+    border: 2px dashed var(--color-border);
+    border-radius: var(--radius-xl);
+    color: var(--color-muted-foreground);
+    font-weight: 700;
+    font-size: 12px;
+    line-height: 16px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition:
+      border-color 0.15s,
+      color 0.15s;
+  }
+
+  .danger-btn {
+    width: 100%;
+    min-height: 44px; /* touch target accessibile */
+    padding: 12px 0;
+    background: transparent;
+    border: 1px solid color-mix(in oklab, var(--color-destructive) 60%, transparent);
+    border-radius: var(--radius-xl);
+    color: var(--color-destructive);
+    font-weight: 900;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    transition: background-color 0.15s;
+  }
+
+  .roster-btn:disabled,
+  .danger-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  @media (hover: hover) {
+    .roster-btn:hover:not(:disabled) {
+      border-color: var(--color-neon-cyan);
+      color: var(--color-neon-cyan);
+    }
+
+    .danger-btn:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--color-destructive) 10%, transparent);
+    }
   }
 
   .player-name {

@@ -16,7 +16,7 @@ Panoramica tecnica di **Round Robin Arena**.
 | Deploy target | Vercel (SSR come Vercel Function via preset Nitro `vercel`) |
 | Runtime | Node.js 26 LTS (`.nvmrc`, `engines`) |
 | Package manager | npm (`package-lock.json`) |
-| Test | Vitest (`src/lib/tournament.test.ts`) |
+| Test | Vitest (`src/lib/*.test.ts`, accanto ai file) |
 
 Nessun backend, nessun database, nessuna autenticazione. Il rendering lato server serve solo a
 produrre l'HTML iniziale: lo stato vive interamente nel browser.
@@ -37,41 +37,77 @@ Il router è inizializzato in `src/router.tsx`.
 
 ## Stato applicativo
 
-Lo stato del torneo è gestito dall'hook `useTournament` (`src/hooks/useTournament.ts`).
+Lo stato vive in uno **store unico** fuori da React (`src/lib/tournament-store.ts`), letto da tutte le
+pagine con l'hook `useTournament` (`src/hooks/useTournament.ts`, basato su `useSyncExternalStore`).
+Se il telefono rifiuta il salvataggio, il torneo resta comunque in memoria mentre si cambia pagina.
 
 ```
 TournamentState = {
-  players: string[]
-  matches: Match[]
+  players: string[]   // rosa nell'ordine sorteggiato: da sola determina il calendario
+  matches: Match[]    // solo le partite con dati (punteggi o servizio)
 }
 ```
 
-Tutto deriva da questi due array:
-- I **round** sono ricostruiti da `players` + `matches` via `rebuildLiveRounds`.
-- La **classifica** è derivata da `players` + `matches` via `computeStandings`.
+Tutto il resto si ricava:
 
-Non c'è caching: ogni modifica di score scatena un re-render che ricalcola round e classifica → real-time gratis.
+- I **turni** da `players` + `matches` via `rebuildLiveRounds`; il **totale partite** da `scheduleSize`.
+- La **classifica** via `computeStandings`, i **colori** via `colorsByPlayer`.
+
+Non c'è caching: ogni modifica di score scatena un re-render che ricalcola turni e classifica.
 
 ### API di `useTournament`
 
-| Funzione | Effetto |
-|----------|---------|
-| `startTournament(players)` | Crea uno stato fresco con match generati. |
-| `updateMatch(match)` | Sostituisce un match (usato quando cambiano gli score). |
-| `resetMatches()` | Rigenera i match mantenendo i giocatori (azzera score). |
-| `clearTournament()` | Cancella stato e `localStorage`. |
-| `replacePlayers(players)` | Cambia rosa e rigenera tutto da zero. |
-| `renamePlayers(oldNames, newNames)` | Rinomina mantenendo i punteggi (stessa lunghezza). |
+| Campo | Significato |
+|-------|-------------|
+| `loaded` | `false` sul server e durante l'idratazione. |
+| `state` | Il torneo, o `null` se non ce n'è uno. |
+| `saves` | Salvataggi riusciti da quando l'app è aperta. |
+| `saveFailed` | `true` se l'ultima modifica non è stata salvata. |
 
-Bandiera `savedFlash` resta a `true` per ~1.4s dopo ogni scrittura per il feedback "Salvato" nell'header.
+| Azione | Effetto |
+|--------|---------|
+| `startTournament(players)` | Torneo nuovo: mescola la rosa e parte senza risultati. Serve anche al cambio di rosa. |
+| `clearTournament()` | Cancella il torneo, anche dall'archivio. |
+| `resetScores()` | Azzera i risultati mantenendo rosa e calendario. |
+| `renamePlayers(names)` | Rinomina per posizione, mantenendo i risultati. |
+| `changeScore(match, field, value)` | Aggiorna un punteggio e ricalcola il vincitore. |
+| `assignServer(match, side)` | Assegna la palla, solo a 0–0. |
+
+Le azioni non cambiano mai identità. Una modifica senza effetto non salva e non avvisa. Il feedback
+"Salvato" è `useFlash(saves, 1400)`.
+
+Il passaggio fra `/` e `/tournament` dipende solo dalla presenza dello stato, con `replace: true`: il
+tasto indietro non rimbalza fra le due pagine.
+
+La tab Giocatori lavora su una bozza (`src/lib/roster-draft.ts`) in cui ogni riga ha un id proprio: così
+correggere un nome (rinomina, i punteggi restano) si distingue dal togliere un giocatore e aggiungerne
+un altro (cambio di rosa, il torneo riparte dopo una conferma).
 
 ## Persistenza
 
-Chiave `localStorage`: `pp-tournament-v1`.
+Chiave `localStorage`: `pp-tournament-v1`, forma `{ players, matches }`. Il formato sta in
+`src/lib/tournament-storage.ts`, l'accesso al browser in `src/lib/browser-storage.ts`. Sul server
+l'archivio non viene mai letto: `useSyncExternalStore` usa uno stato vuoto fino all'idratazione.
 
-Lettura SSR-safe: `useTournament` legge solo dopo il mount (`useEffect`) per evitare problemi di idratazione.
+**Scrittura.** Il formato salvato resta leggibile dalla versione precedente dell'app, perché dopo un
+ritorno indietro su Vercel un torneo in corso deve potersi vedere e continuare. Per questo:
 
-In caso di JSON corrotto o quota piena, le funzioni di lettura/scrittura falliscono in silenzio e l'app continua a funzionare in memoria.
+- ogni partita è salvata con l'id di quella versione, `r{turno}-{a}__{b}` con i nomi aggiornati, anche se
+  in memoria l'id è di posizione;
+- fino a 12 giocatori (il massimo di quella versione) si salvano tutte le partite del calendario; oltre,
+  solo quelle con dati, altrimenti ogni cifra scriverebbe decine di KiB. In quel caso la versione
+  precedente mostra i punteggi già inseriti, ma con un contatore sbagliato e senza accettarne di nuovi.
+
+**Lettura tollerante.** Ogni partita si ricollega al calendario tramite la coppia di giocatori, non
+tramite l'id: valgono i tornei salvati dalla versione precedente e quelli con id rimasti indietro dopo
+una rinomina. Il vincitore si ricalcola dai punteggi. Una partita malformata si scarta; JSON illeggibile
+o rosa non valida equivalgono a nessun torneo.
+
+**Salvataggio fallito** (spazio esaurito, archiviazione bloccata). Il torneo continua in memoria e
+`saveFailed` mostra un avviso nell'header, che sparisce al primo salvataggio riuscito.
+
+**Più schede.** Lo store ascolta l'evento `storage`: una modifica fatta in un'altra scheda viene riletta
+subito, e l'eventuale avviso di salvataggio fallito si toglie perché memoria e archivio coincidono.
 
 ## Tema
 

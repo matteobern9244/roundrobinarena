@@ -7,23 +7,25 @@ Documenta le regole e gli algoritmi implementati in `src/lib/tournament.ts`.
 | Costante | Valore | Significato |
 |----------|--------|-------------|
 | `WIN_SCORE` | `11` | Punteggio per vincere un match (set secco). |
-| `MIN_PLAYERS` | `3` | Minimo giocatori per avviare un torneo. |
-| `MAX_PLAYERS` | `12` | Massimo giocatori. |
-| `STORAGE_KEY` | `"pp-tournament-v1"` | Chiave `localStorage`. |
-| `PLAYER_COLORS` | 8 colori HEX | Assegnati per posizione nella rosa. |
+| `MIN_PLAYERS` | `2` | Minimo giocatori per avviare un torneo. Non c'è un massimo. |
+| `MAX_NAME_LENGTH` | `18` | Lunghezza massima di un nome. |
+| `PLAYER_COLORS` | 12 colori HEX | Assegnati per posizione nella rosa. |
 
-> Nota: c'è una richiesta in sospeso di portare `MIN_PLAYERS` a 2 (vedi `CHANGELOG.md` sezione *Unreleased*). Finché non è applicata, il minimo resta 3.
+Dal tredicesimo giocatore `playerColor` genera il colore in `oklch(...)`, con tinte distanziate dall'angolo
+aureo: sempre lo stesso per la stessa posizione. Non essendo esadecimale, per la trasparenza si usa
+`color-mix`, mai un suffisso aggiunto al colore.
 
 ## Generazione dei round (algoritmo di Berger)
 
-`generateRounds(players: string[]): Round[]`
+`generateRounds(players): Round[]` — tutto il calendario; `generateRound(players, round)` ne genera un turno
+solo, `scheduleSize(n)` ne dà le dimensioni senza generarlo.
 
 Implementa il classico round-robin di Berger:
 
-1. Se il numero di giocatori è dispari, viene aggiunto uno slot fittizio `__BYE__`.
+1. Se il numero di giocatori è dispari, si aggiunge un posto vuoto (`null`, quindi nessun nome può confondersi con lui).
 2. Si fissa il primo giocatore e si fanno ruotare gli altri di una posizione per turno.
 3. Per ogni turno si accoppiano `slots[i]` con `slots[n-1-i]`.
-4. Se uno dei due è il `BYE`, l'altro giocatore **riposa** quel turno (campo `resting` del round).
+4. Se uno dei due posti è vuoto, l'altro giocatore **riposa** quel turno (campo `resting` del round).
 
 ### Risultato
 
@@ -36,20 +38,27 @@ Il **totale partite** è sempre `N · (N-1) / 2`.
 
 ### ID dei match
 
-Per evitare che cambi l'ordine `p1 / p2` invalidando lo stato salvato, ogni ID è costruito con i nomi **ordinati alfabeticamente**:
+In memoria l'ID è la **posizione** nel calendario, senza nomi: una rinomina non lo cambia.
 
 ```
-r{round}-{nameA}__{nameB}    // nameA < nameB lessicograficamente
+r{turno}-m{partita}          // es. r2-m1
 ```
 
-Questo permette di mantenere stabili gli ID anche dopo `rebuildLiveRounds`.
+Nel formato salvato resta invece l'ID della versione precedente, con i nomi **ordinati alfabeticamente**:
+
+```
+r{turno}-{nomeA}__{nomeB}    // nomeA < nomeB lessicograficamente
+```
+
+Serve solo a poter tornare a quella versione: la lettura ricollega le partite tramite la coppia di
+giocatori (vedi [`architecture.md`](./architecture.md), sezione *Persistenza*).
 
 ## Aggiornamento score
 
 `applyScoreUpdate(match, "score1" | "score2", rawValue)`
 
 - Pulisce l'input: solo cifre, max 2 caratteri.
-- Rifiuta valori `< 0` o `> WIN_SCORE` (ritorna `null` → la UI ignora il tasto).
+- Rifiuta valori `> WIN_SCORE` (ritorna `null` → la UI ignora il tasto).
 - Determina il vincitore:
   - `score1 === 11 && score2 < 11` → vince `p1`.
   - `score2 === 11 && score1 < 11` → vince `p2`.
@@ -83,7 +92,7 @@ Per ogni giocatore calcola:
 
 `validatePlayers(names)`:
 
-- Almeno `MIN_PLAYERS`, al massimo `MAX_PLAYERS`.
+- Almeno `MIN_PLAYERS`, nessun massimo.
 - Nessun nome vuoto (dopo `trim`).
 - Nessun duplicato (case-insensitive).
 
@@ -93,4 +102,4 @@ Ritorna `null` se valida, altrimenti il messaggio d'errore in italiano.
 
 `rebuildLiveRounds(players, matches)`:
 
-Genera lo "scheletro" via `generateRounds(players)` e poi sovrascrive ogni match con la versione attuale (con score e winner) presa da una mappa `id → match`. Serve a presentare i match raggruppati per round nella UI senza dover persistere l'intera struttura `Round[]`.
+Genera lo "scheletro" via `generateRounds(players)` e poi sovrascrive ogni match che ha dati con la versione registrata (con score e winner) presa da una mappa `id → match`. In memoria `matches` contiene solo le partite con punteggi o servizio: le altre vengono dal calendario.

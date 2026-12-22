@@ -43,7 +43,11 @@ export function createTournamentStore(storage: TournamentStorage): TournamentSto
     listeners.forEach((notify) => notify());
   };
 
-  const reload = () => publish({ ...getSnapshot(), state: decodeTournament(storage.read()) });
+  // Dopo la rilettura memoria e archivio coincidono: non resta nulla di non salvato.
+  const reload = () => {
+    const { saves } = getSnapshot();
+    publish({ state: decodeTournament(storage.read()), saves, saveFailed: false });
+  };
 
   let stopWatching: (() => void) | null = null;
 

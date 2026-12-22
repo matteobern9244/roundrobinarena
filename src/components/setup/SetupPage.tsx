@@ -1,38 +1,31 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
 import { PlayersEditor } from "@/components/PlayersEditor";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTournament } from "@/hooks/useTournament";
-import { DEFAULT_PLAYERS, generateRounds, validatePlayers, WIN_SCORE } from "@/lib/tournament";
+import { draftFrom, draftNames } from "@/lib/roster-draft";
+import { DEFAULT_PLAYERS, scheduleSize, validatePlayers, WIN_SCORE } from "@/lib/tournament";
 
 export function SetupPage() {
   const navigate = useNavigate();
   const { loaded, state, startTournament } = useTournament();
-  const [players, setPlayers] = useState<string[]>(DEFAULT_PLAYERS);
+  const [draft, setDraft] = useState(() => draftFrom(DEFAULT_PLAYERS));
 
-  // Se esiste un torneo salvato → vai direttamente al torneo.
+  // Unico passaggio al torneo, sia salvato sia appena avviato.
   useEffect(() => {
     if (loaded && state) {
-      void navigate({ to: "/tournament" });
+      void navigate({ to: "/tournament", replace: true });
     }
   }, [loaded, state, navigate]);
 
-  const trimmed = useMemo(() => players.map((p) => p.trim()), [players]);
-  const error = validatePlayers(trimmed);
-
-  const preview = useMemo(() => {
-    if (error) return null;
-    const rounds = generateRounds(trimmed);
-    const totalMatches = rounds.reduce((acc, r) => acc + r.matches.length, 0);
-    const isOdd = trimmed.length % 2 === 1;
-    return { rounds: rounds.length, totalMatches, isOdd };
-  }, [trimmed, error]);
+  const names = draftNames(draft);
+  const error = validatePlayers(names);
+  const { rounds, totalMatches } = scheduleSize(names.length);
 
   const handleStart = () => {
     if (error) return;
-    startTournament(trimmed);
-    void navigate({ to: "/tournament" });
+    startTournament(names);
   };
 
   // Evita un flash della pagina setup se sta per fare redirect.
@@ -63,20 +56,20 @@ export function SetupPage() {
         <h2 className="mb-3 text-[11px] font-black uppercase tracking-[0.25em] text-neon-cyan">
           ▸ Giocatori
         </h2>
-        <PlayersEditor players={players} onChange={setPlayers} />
+        <PlayersEditor draft={draft} onChange={setDraft} />
       </section>
 
-      {preview && (
+      {!error && (
         <section
           aria-live="polite"
           className="rounded-2xl border border-border bg-card/60 p-4 text-center"
         >
           <div className="grid grid-cols-3 gap-2">
-            <Stat value={trimmed.length} label="Giocatori" />
-            <Stat value={preview.rounds} label="Turni" />
-            <Stat value={preview.totalMatches} label="Partite" />
+            <Stat value={names.length} label="Giocatori" />
+            <Stat value={rounds} label="Turni" />
+            <Stat value={totalMatches} label="Partite" />
           </div>
-          {preview.isOdd && (
+          {names.length % 2 === 1 && (
             <p className="mt-3 text-[10px] font-bold uppercase tracking-widest text-neon-gold">
               🛋️ Numero dispari · Un giocatore riposerà ogni turno
             </p>

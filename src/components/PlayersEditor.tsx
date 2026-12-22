@@ -1,88 +1,147 @@
-import { useMemo } from "react";
-import { MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS, validatePlayers } from "@/lib/tournament";
+import { memo, useCallback, useState } from "react";
+import type { ClipboardEvent, Dispatch, KeyboardEvent, SetStateAction } from "react";
+
+import { PasteNames } from "@/components/PasteNames";
+import { parsePlayerNames } from "@/lib/player-names";
+import {
+  addNames,
+  addRow,
+  draftNames,
+  removeRow,
+  renameRow,
+  replaceNames,
+  type AddedNames,
+  type RosterDraft,
+  type RosterRow,
+} from "@/lib/roster-draft";
+import { MAX_NAME_LENGTH, MIN_PLAYERS, playerColor, validatePlayers } from "@/lib/tournament";
 
 type Props = {
-  players: string[];
-  onChange: (next: string[]) => void;
-  /** Mostra l'errore inline se !== null. Esposto anche tramite onValidityChange. */
-  showError?: boolean;
+  draft: RosterDraft;
+  onChange: Dispatch<SetStateAction<RosterDraft>>;
 };
 
-export function PlayersEditor({ players, onChange, showError = true }: Props) {
-  const error = useMemo(() => validatePlayers(players), [players]);
+export function PlayersEditor({ draft, onChange }: Props) {
+  const error = validatePlayers(draftNames(draft));
+  const [outcome, setOutcome] = useState<string | null>(null);
+  /** La riga appena aggiunta prende il cursore, così i nomi si scrivono uno dietro l'altro. */
+  const [newRowId, setNewRowId] = useState<number | null>(null);
 
-  const setName = (idx: number, value: string) => {
-    const next = [...players];
-    next[idx] = value;
-    onChange(next);
-  };
-
-  const remove = (idx: number) => {
-    if (players.length <= MIN_PLAYERS) return;
-    const next = players.filter((_, i) => i !== idx);
-    onChange(next);
-  };
+  const rename = useCallback(
+    (id: number, name: string) => onChange((prev) => renameRow(prev, id, name)),
+    [onChange],
+  );
+  const remove = useCallback((id: number) => onChange((prev) => removeRow(prev, id)), [onChange]);
 
   const add = () => {
-    if (players.length >= MAX_PLAYERS) return;
-    onChange([...players, ""]);
+    setNewRowId(draft.nextId);
+    onChange(addRow(draft));
+  };
+
+  const insert = (combine: typeof addNames) => (names: string[]) => {
+    const result = combine(draft, names);
+    onChange(result.draft);
+    setOutcome(describe(result));
+  };
+
+  // Invio passa al nome successivo; dall'ultimo ne aggiunge uno nuovo.
+  const handleKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
+    const field = event.target;
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+    if (!(field instanceof HTMLInputElement) || field.value.trim() === "") return;
+    event.preventDefault();
+    const next = field.closest("li")?.nextElementSibling?.querySelector("input");
+    if (next) next.focus();
+    else add();
+  };
+
+  // Un elenco su più righe incollato in un campo diventerebbe un nome solo: lo aggiungiamo intero.
+  const handlePaste = (event: ClipboardEvent<HTMLUListElement>) => {
+    const text = event.clipboardData.getData("text");
+    if (!/[\r\n]/.test(text.trim())) return;
+    event.preventDefault();
+    insert(addNames)(parsePlayerNames(text));
   };
 
   return (
     <div className="space-y-3">
-      <ul className="space-y-2">
-        {players.map((name, idx) => {
-          const color = PLAYER_COLORS[idx % PLAYER_COLORS.length];
-          return (
-            <li
-              key={idx}
-              className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2"
-            >
-              <span
-                aria-hidden
-                className="h-3 w-3 flex-shrink-0 rounded-full"
-                style={{
-                  backgroundColor: color,
-                  boxShadow: `0 0 10px ${color}80`,
-                }}
-              />
-              <span className="w-6 text-xs font-bold text-muted-foreground">
-                {String(idx + 1).padStart(2, "0")}
-              </span>
-              <input
-                type="text"
-                value={name}
-                placeholder={`Giocatore ${idx + 1}`}
-                maxLength={18}
-                onChange={(e) => setName(idx, e.target.value)}
-                className="flex-1 bg-transparent font-mono text-sm font-bold tracking-wide text-foreground outline-none placeholder:text-muted-foreground/50"
-              />
-              <button
-                type="button"
-                onClick={() => remove(idx)}
-                disabled={players.length <= MIN_PLAYERS}
-                aria-label={`Rimuovi ${name || `giocatore ${idx + 1}`}`}
-                className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md border border-border text-sm text-muted-foreground transition-colors hover:border-destructive hover:text-destructive disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-border disabled:hover:text-muted-foreground"
-              >
-                ✕
-              </button>
-            </li>
-          );
-        })}
+      <ul className="space-y-2" onKeyDown={handleKeyDown} onPaste={handlePaste}>
+        {draft.rows.map((row, index) => (
+          <PlayerRow
+            key={row.id}
+            row={row}
+            position={index + 1}
+            color={playerColor(index)}
+            hasFocus={row.id === newRowId}
+            canRemove={draft.rows.length > MIN_PLAYERS}
+            onRename={rename}
+            onRemove={remove}
+          />
+        ))}
       </ul>
 
-      <button
-        type="button"
-        onClick={add}
-        disabled={players.length >= MAX_PLAYERS}
-        className="w-full rounded-xl border-2 border-dashed border-border bg-transparent py-3 text-xs font-bold uppercase tracking-widest text-muted-foreground transition-colors hover:border-neon-cyan hover:text-neon-cyan disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-border disabled:hover:text-muted-foreground"
-      >
-        + Aggiungi giocatore ({players.length}/{MAX_PLAYERS})
-      </button>
+      <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2">
+        <button type="button" onClick={add} className="roster-btn">
+          + Aggiungi giocatore ({draft.rows.length})
+        </button>
+        <PasteNames onAdd={insert(addNames)} onReplace={insert(replaceNames)} />
+      </div>
 
-      {showError && error && (
-        <p className="text-xs font-bold tracking-wide text-destructive">⚠ {error}</p>
-      )}
+      <p role="status" className="text-xs font-bold tracking-wide text-muted-foreground">
+        {outcome}
+      </p>
+      {error && <p className="text-xs font-bold tracking-wide text-destructive">⚠ {error}</p>}
     </div>
   );
+}
+
+type PlayerRowProps = {
+  row: RosterRow;
+  position: number;
+  color: string;
+  hasFocus: boolean;
+  canRemove: boolean;
+  onRename: (id: number, name: string) => void;
+  onRemove: (id: number) => void;
+};
+
+const PlayerRow = memo(function PlayerRow(props: PlayerRowProps) {
+  const { row, position, color, hasFocus, canRemove, onRename, onRemove } = props;
+  return (
+    <li className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2">
+      <span aria-hidden className="roster-dot" style={{ color }} />
+      <span className="min-w-6 text-xs font-bold tabular-nums text-muted-foreground">
+        {String(position).padStart(2, "0")}
+      </span>
+      <input
+        type="text"
+        value={row.name}
+        autoFocus={hasFocus}
+        aria-label={`Nome del giocatore ${position}`}
+        placeholder={`Giocatore ${position}`}
+        maxLength={MAX_NAME_LENGTH}
+        enterKeyHint="next"
+        autoComplete="off"
+        onChange={(e) => onRename(row.id, e.target.value)}
+        className="min-w-0 flex-1 bg-transparent font-mono text-base font-bold tracking-wide text-foreground placeholder:text-muted-foreground/50 sm:text-sm"
+      />
+      <button
+        type="button"
+        onClick={() => onRemove(row.id)}
+        disabled={!canRemove}
+        aria-label={`Rimuovi ${row.name || `giocatore ${position}`}`}
+        className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md border border-border text-sm text-muted-foreground transition-colors hover:border-destructive hover:text-destructive disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-border disabled:hover:text-muted-foreground"
+      >
+        ✕
+      </button>
+    </li>
+  );
+});
+
+function describe({ added, duplicates, shortened }: AddedNames): string {
+  const parts = [added === 1 ? "Aggiunto 1 nome" : `Aggiunti ${added} nomi`];
+  if (duplicates.length > 0) parts.push(`già presenti, saltati: ${duplicates.join(", ")}`);
+  if (shortened.length > 0)
+    parts.push(`accorciati a ${MAX_NAME_LENGTH} caratteri: ${shortened.join(", ")}`);
+  return parts.join(" · ");
 }

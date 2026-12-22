@@ -7,6 +7,12 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e la v
 ## [Unreleased]
 
 ### Changed
+- **Nessun limite al numero di giocatori** e minimo di 2: prima erano da 3 a 12. Dal tredicesimo i colori sono generati.
+- Stato del torneo in uno store unico (`src/lib/tournament-store.ts`) condiviso da tutte le pagine; più schede aperte restano allineate.
+- Id delle partite di posizione (`r2-m1`) in memoria, e solo le partite con dati. Il formato salvato resta leggibile dalla versione precedente: un torneo in corso sopravvive a un ritorno indietro (con più di 12 giocatori si vede ma non si continua).
+- Percentuale di avanzamento arrotondata per difetto: 100% solo a torneo finito.
+- Il passaggio fra setup e torneo sostituisce la voce nella cronologia: il tasto indietro non rimbalza più fra le due pagine.
+- Campi della rosa a 16 px su mobile, così iOS non ingrandisce la pagina al tocco.
 - Deploy Vercel solo da `main`: `vercel.json` (`git.deploymentEnabled`) spegne i deploy di `develop` e degli altri branch.
 - **Migrazione da Lovable/Cloudflare Workers a Vercel**: `vite.config.ts` esplicito (TanStack Start + Nitro 3 + React + Tailwind + PWA) al posto di `@lovable.dev/vite-tanstack-config`; rimossi `wrangler.jsonc` e `@cloudflare/vite-plugin`. Deploy via preset Nitro `vercel`.
 - **Node.js 26 LTS** (`.nvmrc`, `engines: 26.x`) e **npm** come unico package manager (rimossi `bun.lockb` e `bunfig.toml`; `package-lock.json` rigenerato).
@@ -17,23 +23,28 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e la v
 - Componente d'errore del router adeguato al tipo `unknown` dell'errore in TanStack Router.
 
 ### Added
-- Test Vitest della logica torneo (`src/lib/tournament.test.ts`, 39 casi) e script `test` e `typecheck`.
+- **Incolla elenco**: aggiunge o sostituisce molti nomi insieme; funziona anche incollando un elenco su più righe dentro un campo nome.
+- Pulsante **Azzera punteggi** nella tab Giocatori: stessa rosa, stesso calendario.
+- Invio nel campo di un nome passa al successivo; dall'ultimo aggiunge un giocatore.
+- Avviso nell'header quando il salvataggio non riesce, al posto di un «Salvato» non vero.
+- Test Vitest accanto ai file di `src/lib` e script `test` e `typecheck`.
 - `CLAUDE.md` con le regole di lavoro del progetto.
 
 ### Removed
 - 48 componenti shadcn/ui inutilizzati (`src/components/ui/`), `src/hooks/use-mobile.tsx` e circa 40 dipendenze collegate (Radix UI, zod, recharts, react-hook-form, date-fns, ecc.).
 
 ### Fixed
-- Testi allineati al limite reale di 12 giocatori (`MAX_PLAYERS`): meta description, README e `docs/tournament-logic.md` indicavano ancora 3–8.
+- Rinominare un giocatore a torneo in corso faceva sparire i punteggi dalla tab Partite e scartava quelli nuovi. I tornei già danneggiati si recuperano all'apertura.
+- Togliere un giocatore e aggiungerne un altro valeva come rinomina e passava i risultati a un'altra persona: ora è un cambio di rosa, con conferma.
+- Dopo un cambio di rosa la bozza restava nell'ordine vecchio e un secondo «Salva» scambiava i nomi.
+- Nomi come `__BYE__` o `__proto__` facevano sparire partite o righe di classifica.
+- Un salvataggio illeggibile o malformato non blocca più l'app all'avvio.
 - Rimosso da `__root.tsx` un secondo blocco di meta tag in inglese (description, og:description, twitter:description) che sovrascriveva le descrizioni italiane.
 - Lint senza avvisi: i componenti delle pagine escono dai file di rotta (`src/components/RootLayout.tsx`, `NotFoundComponent.tsx`, `setup/SetupPage.tsx`, `tournament/TournamentPage.tsx`) e `DefaultErrorComponent` esce da `src/router.tsx`.
 - Documentazione corretta: lo script anti-FOUC del tema citato in README e `docs/architecture.md` non esiste più nel codice.
 
 ### Notes
 - Il nuovo dominio è un'origine diversa: i tornei salvati su `roundrobinarena.lovable.app` non vengono trasferiti e la PWA installata dal vecchio indirizzo va reinstallata.
-
-### Discusso ma non ancora applicato
-- Riduzione di `MIN_PLAYERS` da 3 a 2 in `src/lib/tournament.ts`. Al momento il limite minimo nel codice resta **3**.
 
 ---
 

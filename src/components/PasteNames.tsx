@@ -43,7 +43,7 @@ export function PasteNames({ onAdd, onReplace }: Props) {
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={"Anna\nBruno\nCarla"}
-        className="w-full resize-y rounded-lg border border-border bg-surface-2 p-3 text-sm font-bold text-foreground placeholder:text-muted-foreground/50"
+        className="w-full resize-y rounded-lg border border-border bg-surface-2 p-3 text-base font-bold text-foreground placeholder:text-muted-foreground/50 sm:text-sm"
       />
       <div className="grid grid-cols-2 gap-2">
         <button

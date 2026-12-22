@@ -1,6 +1,6 @@
 # 🏓 Round Robin Arena — Ping Pong Tournament
 
-Web app per gestire un torneo di ping pong **all vs all** (round-robin) da 3 a 12 giocatori, con classifica live, gestione automatica dei numeri dispari (turno di riposo) e tema arcade neon dark/light.
+Web app per gestire un torneo di ping pong **all vs all** (round-robin) da 2 giocatori in su, senza limite, con classifica live, gestione automatica dei numeri dispari (turno di riposo) e tema arcade neon dark/light.
 
 > Tutto gira nel browser. Nessun account, nessun backend: i dati restano in `localStorage` sul tuo dispositivo.
 
@@ -10,7 +10,8 @@ Web app per gestire un torneo di ping pong **all vs all** (round-robin) da 3 a 1
 
 ## ✨ Features
 
-- **Setup torneo** con 3–12 giocatori (default: 6 nomi precompilati, modificabili).
+- **Setup torneo** da 2 giocatori in su, senza massimo (default: 6 nomi precompilati, modificabili).
+- **Incolla elenco**: molti nomi insieme, uno per riga oppure separati da virgola, punto e virgola o tabulazione; numerazione e punti elenco vengono tolti, i nomi già presenti saltati.
 - **Generazione round-robin** automatica con algoritmo di Berger:
   - N pari → `N-1` turni, `N/2` partite per turno, nessuno riposa.
   - N dispari → `N` turni, `(N-1)/2` partite per turno, **un giocatore riposa** ogni turno.
@@ -21,8 +22,8 @@ Web app per gestire un torneo di ping pong **all vs all** (round-robin) da 3 a 1
 - **Champion banner** quando il torneo è completo.
 - **3 viste a tab**: Partite · Classifica · Giocatori.
 - **Rinomina giocatori a torneo in corso** mantenendo i punteggi.
-- **Reset partite** (azzera i punteggi mantenendo la rosa) o **chiusura torneo** (torna al setup).
-- **Persistenza automatica** in `localStorage` (`pp-tournament-v1`) con flash "Salvato".
+- **Azzera punteggi** (stessa rosa, stesso calendario) o **Nuovo torneo** (torna al setup), nella tab Giocatori.
+- **Persistenza automatica** in `localStorage` (`pp-tournament-v1`) con flash "Salvato"; se il salvataggio non riesce, un avviso resta visibile nell'header.
 - **Tema dual**: dark arcade (neon) + light arcade (colori vividi mantenuti). Default = sistema operativo. Toggle disponibile sia nel setup sia nell'header del torneo.
 - **PWA offline-first**: dopo il primo caricamento online l'app funziona **completamente offline** grazie a un Service Worker (Workbox via `vite-plugin-pwa`). Manifest, icone, meta `apple-mobile-web-app`, viewport con safe-area per iPhone. Badge "OFFLINE" in header e toast "Nuova versione disponibile" quando esce un aggiornamento. Il SW è attivo in produzione e nelle preview Vercel; si disattiva con `?sw=off`.
 - **Mobile-first**: layout pensato per 360–430px, scala fino a desktop senza modifiche.
@@ -56,17 +57,25 @@ src/
 │   ├── DefaultErrorComponent.tsx # Pagina d'errore del router
 │   ├── setup/SetupPage.tsx # Setup torneo (selezione giocatori)
 │   ├── tournament/TournamentPage.tsx # Pagina torneo: tab Partite / Classifica / Giocatori
-│   ├── PlayersEditor.tsx   # Editor rosa (3-12 giocatori, validazione)
+│   ├── tournament/PlayersTab.tsx # Tab Giocatori: modifica rosa, azzera punteggi, nuovo torneo
+│   ├── PlayersEditor.tsx   # Editor rosa (da 2 giocatori in su, validazione)
+│   ├── PasteNames.tsx      # Pannello "Incolla elenco"
 │   ├── ThemeToggle.tsx     # Toggle tema sistema/dark/light
 │   ├── OfflineBadge.tsx    # Badge "OFFLINE"
 │   └── UpdatePrompt.tsx    # Toast "Nuova versione disponibile"
 ├── hooks/
-│   ├── useTournament.ts    # Stato torneo + persistenza localStorage
+│   ├── useTournament.ts    # Stato torneo e azioni per le pagine
+│   ├── useFlash.ts         # Messaggio a tempo ("Salvato")
 │   ├── useTheme.ts         # Tema con preferenza OS, hydration-safe
 │   └── useHydrated.ts      # true solo dopo l'idratazione
 ├── lib/
-│   ├── tournament.ts       # Domain: tipi, generateRounds, computeStandings
-│   └── tournament.test.ts  # Test Vitest della logica torneo
+│   ├── tournament.ts       # Dominio: tipi, calendario, punteggi, classifica, colori
+│   ├── tournament-store.ts # Stato unico del torneo + esito dei salvataggi
+│   ├── tournament-storage.ts # Formato salvato: scrittura e lettura tollerante
+│   ├── browser-storage.ts  # Accesso a localStorage
+│   ├── roster-draft.ts     # Bozza della rosa: rinomina o cambio di giocatori
+│   ├── player-names.ts     # Lettura di un elenco di nomi incollato
+│   └── *.test.ts           # Test Vitest accanto ai file
 ├── sw.ts                   # Service Worker custom (Workbox)
 ├── pwa-register.ts         # Registrazione condizionale del SW
 └── styles.css              # Tokens design system, neon arcade
@@ -91,13 +100,13 @@ npm run format
 
 ## 🎮 Come usare l'app
 
-1. **Setup**: scegli 3–12 giocatori (puoi rinominarli, aggiungerli o rimuoverli). Vedi anteprima turni/partite.
-2. **Avvia torneo** → vai alla pagina `/tournament`.
+1. **Setup**: scegli i giocatori, almeno 2 (puoi rinominarli, aggiungerli, rimuoverli o incollare un elenco). Vedi anteprima turni/partite.
+2. **Inizia torneo** → vai alla pagina `/tournament`.
 3. **Tab Partite**: inserisci i punteggi (0–11) per ogni match. Il vincitore (e la classifica) si aggiorna istantaneamente.
-4. **Tab Classifica**: tabella compatta + griglia 2-colonne con card colorate per giocatore, barra win-rate, medaglia per la prima posizione.
-5. **Tab Giocatori**: rinomina i partecipanti senza perdere i punteggi.
-6. **Reset partite**: azzera score mantenendo la rosa.
-7. **Chiudi torneo**: torna al setup (cancella lo stato salvato).
+4. **Tab Classifica**: tabella compatta + griglia 2-colonne con card colorate per giocatore, barra win-rate, medaglia per le prime tre posizioni.
+5. **Tab Giocatori**: rinomina i partecipanti senza perdere i punteggi. Togliere o aggiungere qualcuno cambia la rosa e azzera il torneo, dopo una conferma.
+6. **Azzera punteggi** (tab Giocatori): cancella i punteggi, rosa e calendario restano gli stessi.
+7. **Nuovo torneo** (tab Giocatori): torna al setup e cancella lo stato salvato.
 
 ---
 

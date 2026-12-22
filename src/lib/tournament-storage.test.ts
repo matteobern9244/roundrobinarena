@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { applyScoreUpdate, generateRounds, type Match, type TournamentState } from "./tournament";
+import {
+  applyScoreUpdate,
+  assignFirstServer,
+  generateRounds,
+  recordScore,
+  renamePlayers,
+  type Match,
+  type TournamentState,
+} from "./tournament";
 import { decodeTournament, encodeTournament } from "./tournament-storage";
 
 /** Una partita com'era salvata quando gli id contenevano i nomi in ordine alfabetico. */
@@ -80,6 +88,83 @@ describe("salvataggio", () => {
     const [match] = generateRounds(roster)[1].matches;
     const played = applyScoreUpdate(match, "score1", "9") as Match;
     const state: TournamentState = { players: roster, matches: [{ ...played, firstServer: "p1" }] };
+    expect(decodeTournament(encodeTournament(state))).toEqual(state);
+  });
+});
+
+describe("salvataggio leggibile dalla versione precedente", () => {
+  const names = (n: number) => Array.from({ length: n }, (_, i) => `P${i + 1}`);
+  const savedMatches = (state: TournamentState): Match[] =>
+    JSON.parse(encodeTournament(state)).matches;
+
+  /** Primo turno in corso: la prima partita finita 11-5, la seconda iniziata, la terza con la palla. */
+  function started(playerCount: number): TournamentState {
+    const players = names(playerCount);
+    const [first, second, third] = generateRounds(players)[0].matches;
+    let state: TournamentState = { players, matches: [] };
+    state = recordScore(state, first, "score1", "11");
+    state = recordScore(state, first, "score2", "5");
+    state = recordScore(state, second, "score1", "7");
+    return assignFirstServer(state, third, "p2");
+  }
+
+  it("con 12 giocatori salva tutte le 66 partite, ognuna con l'id della versione precedente", () => {
+    const saved = savedMatches(started(12));
+
+    expect(saved).toHaveLength(66);
+    expect(new Set(saved.map((m) => m.id)).size).toBe(66);
+    expect(saved.map((m) => m.id)).toEqual(saved.map((m) => legacy(m.round, m.p1, m.p2).id));
+    // I nomi seguono l'ordine dei caratteri, non quello dei numeri: P11 viene prima di P2.
+    expect(saved.slice(0, 6).map((m) => m.id)).toEqual([
+      "r1-P1__P12",
+      "r1-P11__P2",
+      "r1-P10__P3",
+      "r1-P4__P9",
+      "r1-P5__P8",
+      "r1-P6__P7",
+    ]);
+  });
+
+  it("con 12 giocatori le partite giocate portano i loro dati, le altre sono vuote", () => {
+    const [first, second, third, ...rest] = savedMatches(started(12));
+
+    expect(first).toMatchObject({ p1: "P1", p2: "P12", score1: "11", score2: "5", winner: "P1" });
+    expect(second).toMatchObject({ p1: "P2", p2: "P11", score1: "7", score2: "", winner: null });
+    expect(third).toMatchObject({ p1: "P3", p2: "P10", score1: "", firstServer: "p2" });
+    expect(rest.filter((m) => m.score1 !== "" || m.score2 !== "" || m.winner !== null)).toEqual([]);
+  });
+
+  it("un torneo appena iniziato salva l'elenco completo e si rilegge senza risultati", () => {
+    const fresh: TournamentState = { players: names(12), matches: [] };
+    const saved = savedMatches(fresh);
+
+    expect(saved).toHaveLength(66);
+    expect(saved[0]).toEqual(legacy(1, "P1", "P12"));
+    expect(decodeTournament(encodeTournament(fresh))).toEqual(fresh);
+  });
+
+  it("con 13 giocatori salva solo le partite con dati, con lo stesso tipo di id", () => {
+    // Sono dispari: al primo turno P1 riposa.
+    expect(savedMatches(started(13)).map((m) => m.id)).toEqual([
+      "r1-P13__P2",
+      "r1-P12__P3",
+      "r1-P11__P4",
+    ]);
+  });
+
+  it("dopo una rinomina gli id salvati contengono i nomi nuovi, riordinati", () => {
+    const state = started(12);
+    const renamed = renamePlayers(state, ["Zed", ...state.players.slice(1)]);
+    const saved = savedMatches(renamed);
+
+    expect(saved[0]).toMatchObject({ id: "r1-P12__Zed", p1: "Zed", p2: "P12", winner: "Zed" });
+    expect(saved.filter((m) => m.id.includes("Zed"))).toHaveLength(11);
+    expect(saved.filter((m) => /-P1__|__P1$/.test(m.id))).toEqual([]);
+  });
+
+  it.each([12, 13])("con %i giocatori salvare e rileggere restituisce lo stesso stato", (n) => {
+    const state = started(n);
+    expect(state.matches.map((m) => m.id)).toEqual(["r1-m1", "r1-m2", "r1-m3"]);
     expect(decodeTournament(encodeTournament(state))).toEqual(state);
   });
 });

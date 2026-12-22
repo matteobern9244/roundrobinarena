@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { useState } from "react";
 
 import { PlayersEditor } from "@/components/PlayersEditor";
 import { draftFrom, draftNames, rosterChange, type RosterChange } from "@/lib/roster-draft";
@@ -6,6 +6,8 @@ import { validatePlayers } from "@/lib/tournament";
 
 type Props = {
   players: string[];
+  /** Falso se non c'è alcun punteggio o servizio da azzerare. */
+  hasResults: boolean;
   onRename: (names: string[]) => void;
   onReplace: (names: string[]) => void;
   onResetScores: () => void;
@@ -22,8 +24,8 @@ const CHANGE_NOTICE: Record<RosterChange, string | null> = {
  * La bozza parte dalla rosa ricevuta al montaggio: chi usa questo componente gli
  * assegna una `key` legata alla rosa, così quando la rosa cambia la bozza riparte da lì.
  */
-export const PlayersTab = memo(function PlayersTab(props: Props) {
-  const { players, onRename, onReplace, onResetScores, onNewTournament } = props;
+export function PlayersTab(props: Props) {
+  const { players, hasResults, onRename, onReplace, onResetScores, onNewTournament } = props;
   const [draft, setDraft] = useState(() => draftFrom(players));
 
   const names = draftNames(draft);
@@ -69,7 +71,7 @@ export const PlayersTab = memo(function PlayersTab(props: Props) {
         <h2 className="text-[11px] font-black uppercase tracking-[0.25em] text-destructive">
           ▸ Zona Pericolo
         </h2>
-        <button type="button" onClick={onResetScores} className="danger-btn">
+        <button type="button" onClick={onResetScores} disabled={!hasResults} className="danger-btn">
           ↺ Azzera Punteggi (stessa rosa)
         </button>
         <button type="button" onClick={onNewTournament} className="danger-btn">
@@ -78,4 +80,4 @@ export const PlayersTab = memo(function PlayersTab(props: Props) {
       </section>
     </div>
   );
-});
+}

@@ -1,22 +1,32 @@
 import { describe, expect, it } from "vitest";
 import {
   applyScoreUpdate,
-  buildFreshMatches,
-  colorFor,
+  assignFirstServer,
+  clearResults,
+  colorsByPlayer,
+  completedByRound,
   computeStandings,
+  currentRound,
   currentServer,
+  generateRound,
   generateRounds,
-  MAX_PLAYERS,
   MIN_PLAYERS,
+  newTournament,
   PLAYER_COLORS,
   rebuildLiveRounds,
+  recordScore,
+  renamePlayers,
+  scheduleSize,
   shufflePlayers,
   validatePlayers,
   WIN_SCORE,
   type Match,
+  type TournamentState,
 } from "./tournament";
 
 const names = (n: number) => Array.from({ length: n }, (_, i) => `P${i + 1}`);
+
+const buildFreshMatches = (players: string[]) => generateRounds(players).flatMap((r) => r.matches);
 
 function pairKey(m: Match): string {
   return [m.p1, m.p2].sort().join("|");
@@ -57,7 +67,7 @@ describe("generateRounds", () => {
     },
   );
 
-  it.each([3, 4, 5, 6, 7, 8, 12])(
+  it.each([2, 3, 4, 5, 6, 7, 8, 12, 13, 40, 101])(
     "con %i giocatori ogni coppia si affronta esattamente una volta",
     (n) => {
       const matches = buildFreshMatches(names(n));
@@ -74,14 +84,25 @@ describe("generateRounds", () => {
     }
   });
 
-  it("e' deterministico e produce ID indipendenti dall'ordine dei due giocatori", () => {
-    const first = buildFreshMatches(names(6)).map((m) => m.id);
-    const second = buildFreshMatches(names(6)).map((m) => m.id);
-    expect(second).toEqual(first);
-    for (const m of buildFreshMatches(names(6))) {
-      const [a, b] = [m.p1, m.p2].sort();
-      expect(m.id).toBe(`r${m.round}-${a}__${b}`);
-    }
+  it("e' deterministico: la stessa rosa da' sempre lo stesso calendario", () => {
+    expect(generateRounds(names(6))).toEqual(generateRounds(names(6)));
+  });
+
+  it("gli ID dicono la posizione nel calendario e non dipendono dai nomi", () => {
+    const ids = buildFreshMatches(["Anna", "Bruno", "Carla", "Dario"]).map((m) => m.id);
+    expect(ids).toEqual(["r1-m1", "r1-m2", "r2-m1", "r2-m2", "r3-m1", "r3-m2"]);
+    expect(buildFreshMatches(["W", "X", "Y", "Z"]).map((m) => m.id)).toEqual(ids);
+  });
+
+  it("nessun nome e' riservato: ogni coppia ha la sua partita con un ID suo", () => {
+    const matches = buildFreshMatches(["__BYE__", "A", "A__B", "B__C", "C", "__proto__"]);
+    expect(matches).toHaveLength(15);
+    expect(new Set(matches.map((m) => m.id)).size).toBe(15);
+  });
+
+  it("un turno generato da solo coincide con quello del calendario intero", () => {
+    const roster = names(9);
+    expect(generateRound(roster, 4)).toEqual(generateRounds(roster)[3]);
   });
 
   it("con meno di due giocatori non genera turni", () => {
@@ -93,6 +114,38 @@ describe("generateRounds", () => {
     const input = names(5);
     generateRounds(input);
     expect(input).toEqual(names(5));
+  });
+});
+
+describe("scheduleSize", () => {
+  it.each([
+    [1, 0, 0, 0],
+    [2, 1, 1, 1],
+    [3, 3, 1, 3],
+    [12, 11, 6, 66],
+    [13, 13, 6, 78],
+    [100, 99, 50, 4950],
+  ])("%i giocatori: %i turni da %i partite, %i in tutto", (n, rounds, matchesPerRound, total) => {
+    expect(scheduleSize(n)).toEqual({ rounds, matchesPerRound, totalMatches: total });
+  });
+});
+
+describe("avanzamento dei turni", () => {
+  const roster = names(4);
+  const [r1a, r1b, r2a] = buildFreshMatches(roster);
+
+  it("conta le partite concluse di ogni turno", () => {
+    const matches = [played(r1a, 11, 3), played(r1b, 4, 11), played(r2a, 10, 8)];
+    expect(completedByRound(matches)).toEqual(new Map([[1, 2]]));
+  });
+
+  it("il turno in corso e' il primo non completato, anche se si e' giocato piu' avanti", () => {
+    expect(currentRound(4, new Map())).toBe(1);
+    expect(currentRound(4, new Map([[1, 2], [3, 2]]))).toBe(2); // prettier-ignore
+  });
+
+  it("a torneo finito non c'e' un turno in corso", () => {
+    expect(currentRound(4, new Map([[1, 2], [2, 2], [3, 2]]))).toBeNull(); // prettier-ignore
   });
 });
 
@@ -168,6 +221,14 @@ describe("computeStandings", () => {
     ).toEqual(["A", "B"]);
   });
 
+  it("tiene in classifica anche nomi che sono parole speciali per il linguaggio", () => {
+    const roster = ["__proto__", "constructor", "Anna"];
+    const [first] = buildFreshMatches(roster);
+    const standings = computeStandings(roster, [played(first, 11, 6)]);
+    expect(standings.map((s) => s.player).sort()).toEqual(["Anna", "__proto__", "constructor"]);
+    expect(standings[0]).toMatchObject({ player: first.p1, wins: 1, pf: 11, pa: 6 });
+  });
+
   it("ignora partite con giocatori non in rosa", () => {
     const ghost: Match = {
       id: "g",
@@ -209,17 +270,23 @@ describe("currentServer", () => {
 describe("validatePlayers", () => {
   it("accetta una rosa valida", () => {
     expect(validatePlayers(names(MIN_PLAYERS))).toBeNull();
-    expect(validatePlayers(names(MAX_PLAYERS))).toBeNull();
   });
 
-  it("rifiuta rose troppo corte o troppo lunghe", () => {
-    expect(validatePlayers(names(MIN_PLAYERS - 1))).toMatch(/almeno/);
-    expect(validatePlayers(names(MAX_PLAYERS + 1))).toMatch(/Massimo/);
+  it("non pone un limite massimo ai giocatori", () => {
+    expect(validatePlayers(names(500))).toBeNull();
+  });
+
+  it("rifiuta rose troppo corte", () => {
+    expect(validatePlayers(names(MIN_PLAYERS - 1))).toMatch(/almeno 2/);
   });
 
   it("rifiuta nomi vuoti e duplicati senza distinguere maiuscole", () => {
     expect(validatePlayers(["Anna", " ", "Carla"])).toMatch(/vuoti/);
     expect(validatePlayers(["Anna", "anna ", "Carla"])).toMatch(/unici/);
+  });
+
+  it("dice quale nome e' ripetuto", () => {
+    expect(validatePlayers(["Anna", "Bruno", "Carla", "bruno"])).toContain('"bruno"');
   });
 });
 
@@ -231,11 +298,15 @@ describe("utilita'", () => {
     expect([...shuffled].sort()).toEqual([...input].sort());
   });
 
-  it("colorFor assegna i colori per posizione e un bianco per chi non e' in rosa", () => {
-    const roster = names(PLAYER_COLORS.length + 1);
-    expect(colorFor(roster, "P1")).toBe(PLAYER_COLORS[0]);
-    expect(colorFor(roster, `P${PLAYER_COLORS.length + 1}`)).toBe(PLAYER_COLORS[0]);
-    expect(colorFor(roster, "Nessuno")).toBe("#ffffff");
+  it("i primi giocatori hanno i colori predefiniti, in ordine", () => {
+    const roster = names(PLAYER_COLORS.length);
+    expect([...colorsByPlayer(roster).values()]).toEqual(PLAYER_COLORS);
+  });
+
+  it("oltre i colori predefiniti ogni giocatore riceve un colore nuovo, sempre lo stesso", () => {
+    const colors = [...colorsByPlayer(names(60)).values()];
+    expect(new Set(colors).size).toBe(60);
+    expect([...colorsByPlayer(names(60)).values()]).toEqual(colors);
   });
 
   it("rebuildLiveRounds riporta i punteggi salvati sullo scheletro dei turni", () => {
@@ -246,5 +317,86 @@ describe("utilita'", () => {
     const restored = rounds.flatMap((r) => r.matches).find((m) => m.id === first.id);
     expect(restored?.winner).toBe(first.p1);
     expect(rounds.flatMap((r) => r.matches)).toHaveLength(saved.length);
+  });
+});
+
+describe("modifiche al torneo", () => {
+  const roster = ["Anna", "Bruno", "Carla", "Dario"];
+  const [annaDario, brunoCarla] = generateRound(roster, 1).matches; // Anna-Dario, Bruno-Carla
+
+  const state: TournamentState = {
+    players: roster,
+    matches: [played(annaDario, 11, 7), { ...brunoCarla, firstServer: "p2" }],
+  };
+
+  it("un torneo nuovo ha la rosa mescolata e nessun risultato", () => {
+    const reversed = newTournament(roster, (list) => [...list].reverse());
+    expect(reversed).toEqual({ players: ["Dario", "Carla", "Bruno", "Anna"], matches: [] });
+  });
+
+  it("dopo una rinomina punteggi, vincitore e servizio restano al loro posto nel calendario", () => {
+    const renamed = renamePlayers(state, ["Annalisa", "Bruno", "Carla", "Dario"]);
+
+    const [first, second] = rebuildLiveRounds(renamed.players, renamed.matches)[0].matches;
+    expect(first).toMatchObject({ p1: "Annalisa", score1: "11", score2: "7", winner: "Annalisa" });
+    expect(second.firstServer).toBe("p2");
+  });
+
+  it("dopo una rinomina si possono ancora inserire i punteggi", () => {
+    const renamed = renamePlayers(state, ["Annalisa", "Bruno", "Carla", "Dario"]);
+    const second = generateRound(renamed.players, 2).matches[0];
+
+    const updated = recordScore(renamed, second, "score1", "9");
+
+    const live = rebuildLiveRounds(updated.players, updated.matches)[1].matches[0];
+    expect(live).toMatchObject({ p1: "Annalisa", score1: "9" });
+  });
+
+  it("scambiare i nomi di due giocatori scambia i nomi, non i risultati", () => {
+    const swapped = renamePlayers(state, ["Dario", "Bruno", "Carla", "Anna"]);
+    expect(swapped.matches[0]).toMatchObject({ p1: "Dario", p2: "Anna", winner: "Dario" });
+  });
+
+  it("due punteggi scritti uno dopo l'altro si sommano nella stessa partita", () => {
+    const start = { players: roster, matches: [] };
+    const both = recordScore(
+      recordScore(start, annaDario, "score1", "11"),
+      annaDario,
+      "score2",
+      "4",
+    );
+    expect(both.matches).toHaveLength(1);
+    expect(both.matches[0]).toMatchObject({ score1: "11", score2: "4", winner: "Anna" });
+  });
+
+  it("cancellare l'ultimo dato di una partita la toglie da quelle registrate", () => {
+    const start = { players: roster, matches: [] };
+    const cleared = recordScore(
+      recordScore(start, annaDario, "score1", "7"),
+      annaDario,
+      "score1",
+      "",
+    );
+    expect(cleared.matches).toEqual([]);
+  });
+
+  it.each([
+    ["punteggio rifiutato", () => recordScore(state, annaDario, "score1", "12")],
+    ["stesso punteggio di prima", () => recordScore(state, annaDario, "score1", "11")],
+    ["palla a partita conclusa", () => assignFirstServer(state, annaDario, "p1")],
+    ["palla gia' assegnata allo stesso", () => assignFirstServer(state, brunoCarla, "p2")],
+    ["rinomina con un numero diverso di nomi", () => renamePlayers(state, ["Anna"])],
+  ])("%s: il torneo resta identico", (_caso, change) => {
+    expect(change()).toBe(state);
+  });
+
+  it("la palla si assegna solo a 0-0", () => {
+    const started = recordScore(state, brunoCarla, "score1", "1");
+    expect(assignFirstServer(started, brunoCarla, "p1")).toBe(started);
+    expect(assignFirstServer(state, brunoCarla, "p1").matches[1].firstServer).toBe("p1");
+  });
+
+  it("azzerare i risultati mantiene rosa e calendario", () => {
+    expect(clearResults(state)).toEqual({ players: roster, matches: [] });
   });
 });

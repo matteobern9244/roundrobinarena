@@ -1,42 +1,56 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
-import { PlayersEditor } from "@/components/PlayersEditor";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { PlayersTab } from "@/components/tournament/PlayersTab";
+import { useFlash } from "@/hooks/useFlash";
 import { useTournament } from "@/hooks/useTournament";
 import {
-  applyScoreUpdate,
-  colorFor,
+  colorsByPlayer,
   computeStandings,
   currentServer,
   matchTotalPoints,
   MEDALS,
   rebuildLiveRounds,
-  validatePlayers,
+  scheduleSize,
   WIN_SCORE,
   type Match,
+  type ScoreField,
+  type ServerSide,
 } from "@/lib/tournament";
 
 type Tab = "matches" | "standings" | "players";
+
+const SAVED_FLASH_MS = 1400;
+
+type PlayerColors = ReadonlyMap<string, string>;
+
+/** Calendario e classifica contengono solo nomi della rosa: il ripiego serve al tipo della mappa. */
+function colorOf(colors: PlayerColors, player: string): string {
+  return colors.get(player) ?? "currentColor";
+}
 
 export function TournamentPage() {
   const navigate = useNavigate();
   const {
     loaded,
     state,
-    savedFlash,
-    updateMatch,
-    assignServer,
-    replacePlayers,
-    renamePlayers,
+    saves,
+    saveFailed,
+    startTournament,
     clearTournament,
+    resetScores,
+    renamePlayers,
+    changeScore,
+    assignServer,
   } = useTournament();
+  const justSaved = useFlash(saves, SAVED_FLASH_MS);
   const [tab, setTab] = useState<Tab>("matches");
 
   // Se non c'è un torneo salvato → torna al setup.
   useEffect(() => {
     if (loaded && !state) {
-      void navigate({ to: "/" });
+      void navigate({ to: "/", replace: true });
     }
   }, [loaded, state, navigate]);
 
@@ -45,13 +59,14 @@ export function TournamentPage() {
   const { players, matches } = state;
   const liveRounds = rebuildLiveRounds(players, matches);
   const standings = computeStandings(players, matches);
+  const colors = colorsByPlayer(players);
   const done = matches.filter((m) => m.winner).length;
-  const total = matches.length;
-  const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+  const total = scheduleSize(players.length).totalMatches;
+  const pct = total === 0 ? 0 : Math.floor((done * 100) / total);
 
-  const handleScoreChange = (match: Match, field: "score1" | "score2", value: string) => {
-    const next = applyScoreUpdate(match, field, value);
-    if (next) updateMatch(next);
+  const handleResetScores = () => {
+    if (window.confirm("Azzerare tutti i punteggi? La rosa e il calendario restano gli stessi."))
+      resetScores();
   };
 
   const handleNewTournament = () => {
@@ -72,14 +87,15 @@ export function TournamentPage() {
         pct={pct}
         tab={tab}
         onTab={setTab}
+        saveFailed={saveFailed}
       />
 
       <main className="mx-auto max-w-3xl px-3 py-5 sm:px-4 sm:py-6 safe-bottom">
         {tab === "matches" && (
           <MatchesView
             rounds={liveRounds}
-            players={players}
-            onScoreChange={handleScoreChange}
+            colors={colors}
+            onScoreChange={changeScore}
             onAssignServer={assignServer}
           />
         )}
@@ -87,22 +103,25 @@ export function TournamentPage() {
         {tab === "standings" && (
           <StandingsView
             standings={standings}
-            players={players}
+            colors={colors}
             allDone={done === total && total > 0}
           />
         )}
 
         {tab === "players" && (
           <PlayersTab
-            currentPlayers={players}
-            onReplace={replacePlayers}
+            key={JSON.stringify(players)}
+            players={players}
+            hasResults={matches.length > 0}
             onRename={renamePlayers}
+            onReplace={startTournament}
+            onResetScores={handleResetScores}
             onNewTournament={handleNewTournament}
           />
         )}
       </main>
 
-      {savedFlash && (
+      {justSaved && !saveFailed && (
         <div className="saved-toast" role="status" aria-live="polite">
           ✓ Salvato
         </div>
@@ -120,6 +139,7 @@ function Header({
   pct,
   tab,
   onTab,
+  saveFailed,
 }: {
   playersCount: number;
   done: number;
@@ -127,6 +147,7 @@ function Header({
   pct: number;
   tab: Tab;
   onTab: (t: Tab) => void;
+  saveFailed: boolean;
 }) {
   const tabs: { id: Tab; label: string }[] = [
     { id: "matches", label: "⚡ Partite" },
@@ -180,6 +201,15 @@ function Header({
           </div>
         </div>
       </div>
+
+      {saveFailed && (
+        <p
+          role="alert"
+          className="border-t border-destructive/60 bg-destructive/10 px-3 py-2 text-center text-[11px] font-bold text-destructive"
+        >
+          ⚠ Salvataggio non riuscito · I punteggi restano solo finché l'app è aperta
+        </p>
+      )}
     </header>
   );
 }
@@ -188,14 +218,14 @@ function Header({
 
 function MatchesView({
   rounds,
-  players,
+  colors,
   onScoreChange,
   onAssignServer,
 }: {
   rounds: ReturnType<typeof rebuildLiveRounds>;
-  players: string[];
-  onScoreChange: (m: Match, field: "score1" | "score2", value: string) => void;
-  onAssignServer: (matchId: string, server: "p1" | "p2") => void;
+  colors: PlayerColors;
+  onScoreChange: (match: Match, field: ScoreField, value: string) => void;
+  onAssignServer: (match: Match, server: ServerSide) => void;
 }) {
   return (
     <div className="flex flex-col gap-5">
@@ -222,9 +252,9 @@ function MatchesView({
                 <span>Riposa:</span>
                 <span
                   className="player-dot"
-                  style={{ backgroundColor: colorFor(players, resting) }}
+                  style={{ backgroundColor: colorOf(colors, resting) }}
                 />
-                <span style={{ color: colorFor(players, resting) }}>{resting}</span>
+                <span style={{ color: colorOf(colors, resting) }}>{resting}</span>
               </div>
             )}
 
@@ -232,7 +262,7 @@ function MatchesView({
               <MatchRow
                 key={m.id}
                 match={m}
-                players={players}
+                colors={colors}
                 onScoreChange={onScoreChange}
                 onAssignServer={onAssignServer}
               />
@@ -246,17 +276,17 @@ function MatchesView({
 
 function MatchRow({
   match,
-  players,
+  colors,
   onScoreChange,
   onAssignServer,
 }: {
   match: Match;
-  players: string[];
-  onScoreChange: (m: Match, field: "score1" | "score2", value: string) => void;
-  onAssignServer: (matchId: string, server: "p1" | "p2") => void;
+  colors: PlayerColors;
+  onScoreChange: (match: Match, field: ScoreField, value: string) => void;
+  onAssignServer: (match: Match, server: ServerSide) => void;
 }) {
-  const c1 = colorFor(players, match.p1);
-  const c2 = colorFor(players, match.p2);
+  const c1 = colorOf(colors, match.p1);
+  const c2 = colorOf(colors, match.p2);
   const winner = match.winner;
   const total = matchTotalPoints(match);
   const server = currentServer(match);
@@ -267,14 +297,14 @@ function MatchRow({
       ? {
           borderColor: color,
           color,
-          boxShadow: `0 0 12px ${color}55`,
+          boxShadow: `0 0 12px color-mix(in oklab, ${color} 33%, transparent)`,
         }
       : undefined;
 
   const ballForP1 = canAssign ? (
     <button
       type="button"
-      onClick={() => onAssignServer(match.id, "p1")}
+      onClick={() => onAssignServer(match, "p1")}
       className={`serve-assign-btn ${match.firstServer === "p1" ? "is-active" : ""}`}
       aria-label={`Assegna la palla a ${match.p1}`}
       aria-pressed={match.firstServer === "p1"}
@@ -290,7 +320,7 @@ function MatchRow({
   const ballForP2 = canAssign ? (
     <button
       type="button"
-      onClick={() => onAssignServer(match.id, "p2")}
+      onClick={() => onAssignServer(match, "p2")}
       className={`serve-assign-btn ${match.firstServer === "p2" ? "is-active" : ""}`}
       aria-label={`Assegna la palla a ${match.p2}`}
       aria-pressed={match.firstServer === "p2"}
@@ -357,11 +387,11 @@ function MatchRow({
 
 function StandingsView({
   standings,
-  players,
+  colors,
   allDone,
 }: {
   standings: ReturnType<typeof computeStandings>;
-  players: string[];
+  colors: PlayerColors;
   allDone: boolean;
 }) {
   return (
@@ -369,9 +399,7 @@ function StandingsView({
       {allDone && standings[0] && (
         <div className="champion-banner">
           🎉 Campione:{" "}
-          <span style={{ color: colorFor(players, standings[0].player) }}>
-            {standings[0].player}
-          </span>{" "}
+          <span style={{ color: colorOf(colors, standings[0].player) }}>{standings[0].player}</span>{" "}
           🎉
         </div>
       )}
@@ -396,7 +424,7 @@ function StandingsView({
           <tbody>
             {standings.map((s, i) => {
               const diff = s.pf - s.pa;
-              const color = colorFor(players, s.player);
+              const color = colorOf(colors, s.player);
               return (
                 <tr
                   key={s.player}
@@ -447,7 +475,7 @@ function StandingsView({
       {/* ─── GRIGLIA CARD GIOCATORE — 2 colonne sempre ─── */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
         {standings.map((s, i) => {
-          const color = colorFor(players, s.player);
+          const color = colorOf(colors, s.player);
           const winRate = s.played > 0 ? Math.round((s.wins / s.played) * 100) : 0;
           const isTop = i === 0;
           return (
@@ -507,91 +535,6 @@ function MiniStat({ color, value, label }: { color: string; value: number; label
       <div className="text-[8px] font-bold uppercase tracking-widest text-muted-foreground sm:text-[9px]">
         {label}
       </div>
-    </div>
-  );
-}
-
-/* ────────────────────────  PLAYERS TAB  ──────────────────────────── */
-
-function PlayersTab({
-  currentPlayers,
-  onReplace,
-  onRename,
-  onNewTournament,
-}: {
-  currentPlayers: string[];
-  onReplace: (next: string[]) => void;
-  onRename: (oldNames: string[], newNames: string[]) => void;
-  onNewTournament: () => void;
-}) {
-  const [draft, setDraft] = useState<string[]>(currentPlayers);
-
-  const trimmed = useMemo(() => draft.map((d) => d.trim()), [draft]);
-  const error = validatePlayers(trimmed);
-
-  const sameLength = trimmed.length === currentPlayers.length;
-  const isPureRename = sameLength && !error;
-
-  const hasChanges = useMemo(() => {
-    if (trimmed.length !== currentPlayers.length) return true;
-    return trimmed.some((n, i) => n !== currentPlayers[i]);
-  }, [trimmed, currentPlayers]);
-
-  const handleSave = () => {
-    if (error || !hasChanges) return;
-    if (isPureRename) {
-      onRename(currentPlayers, trimmed);
-      return;
-    }
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm(
-        "Cambiare la rosa azzererà il torneo (i punteggi attuali andranno persi). Continuare?",
-      )
-    )
-      return;
-    onReplace(trimmed);
-  };
-
-  return (
-    <div className="flex flex-col gap-4">
-      <section className="rounded-2xl border border-border bg-card/60 p-4 sm:p-5">
-        <h2 className="mb-3 text-[11px] font-black uppercase tracking-[0.25em] text-neon-cyan">
-          ▸ Modifica Rosa
-        </h2>
-        <PlayersEditor players={draft} onChange={setDraft} />
-
-        <div className="mt-4 space-y-2">
-          {hasChanges && !error && (
-            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-              {isPureRename
-                ? "✓ Solo rinomina · I punteggi saranno mantenuti"
-                : "⚠ Cambio rosa · Il torneo verrà azzerato"}
-            </p>
-          )}
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={!!error || !hasChanges}
-            className="w-full rounded-xl border-2 border-neon-cyan bg-neon-cyan/10 py-3 text-[11px] font-black uppercase tracking-[0.3em] text-neon-cyan transition-all hover:bg-neon-cyan/20 disabled:cursor-not-allowed disabled:border-border disabled:bg-transparent disabled:text-muted-foreground"
-          >
-            💾 Salva Modifiche
-          </button>
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-border bg-card/40 p-4 sm:p-5">
-        <h2 className="mb-3 text-[11px] font-black uppercase tracking-[0.25em] text-destructive">
-          ▸ Zona Pericolo
-        </h2>
-        <button
-          type="button"
-          onClick={onNewTournament}
-          className="w-full rounded-xl border border-destructive/60 bg-transparent py-3 text-[11px] font-black uppercase tracking-[0.3em] text-destructive transition-colors hover:bg-destructive/10"
-        >
-          🗑 Nuovo Torneo (cancella tutto)
-        </button>
-      </section>
     </div>
   );
 }

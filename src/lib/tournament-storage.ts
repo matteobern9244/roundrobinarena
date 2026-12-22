@@ -1,11 +1,14 @@
-// Formato salvato del torneo: { players, matches }, solo con le partite che hanno dati.
+// Formato salvato del torneo: { players, matches }, leggibile anche dalla versione precedente
+// dell'app, che dopo un ritorno indietro deve poter mostrare e continuare lo stesso torneo.
+// Per questo la scrittura usa i suoi id, con i nomi dei giocatori, e fino a 12 giocatori salva
+// tutte le partite del calendario; oltre, solo quelle con dati.
 // La lettura ricollega ogni partita al calendario tramite la COPPIA di giocatori, non
 // tramite l'id: così valgono sia i tornei salvati quando gli id contenevano i nomi, sia
 // quelli in cui una rinomina aveva lasciato id non più corrispondenti ai nomi.
 
 import {
   generateRound,
-  hasResult,
+  rebuildLiveRounds,
   scheduleSize,
   validatePlayers,
   WIN_SCORE,
@@ -17,10 +20,30 @@ import {
 
 export const STORAGE_KEY = "pp-tournament-v1";
 
+/**
+ * Quanti giocatori ammetteva la versione precedente. Non limita la rosa: fin qui un torneo può
+ * essere nato lì, e lì l'elenco salvato deve essere completo perché un punteggio nuovo resti.
+ */
+const PREVIOUS_VERSION_MAX_PLAYERS = 12;
+
 type SavedResult = Pick<Match, "p1" | "p2" | "score1" | "score2"> & { firstServer?: ServerSide };
 
 export function encodeTournament(state: TournamentState): string {
-  return JSON.stringify(state);
+  const { players, matches } = state;
+  const saved =
+    players.length <= PREVIOUS_VERSION_MAX_PLAYERS
+      ? rebuildLiveRounds(players, matches).flatMap((r) => r.matches)
+      : matches;
+  return JSON.stringify({
+    players,
+    matches: saved.map((m) => ({ ...m, id: previousVersionId(m) })),
+  });
+}
+
+/** L'id che la versione precedente ricava dal calendario: turno e nomi in ordine alfabetico. */
+function previousVersionId({ round, p1, p2 }: Match): string {
+  const [first, second] = [p1, p2].sort();
+  return `r${round}-${first}__${second}`;
 }
 
 /** Legge un torneo salvato. `null` se manca, è illeggibile o non ha una rosa valida. */

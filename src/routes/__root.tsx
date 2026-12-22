@@ -17,7 +17,7 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "Gestisci un torneo di ping pong all vs all con 3-12 giocatori configurabili, classifica live e salvataggio automatico.",
+          "Gestisci un torneo di ping pong all vs all da 2 giocatori in su, senza limite, con classifica live e salvataggio automatico.",
       },
       // PWA / theming
       { name: "theme-color", content: "#0a0a14" },
