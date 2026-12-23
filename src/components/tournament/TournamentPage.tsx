@@ -1,51 +1,35 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { JumpToCurrentRound } from "@/components/tournament/JumpToCurrentRound";
+import { MatchesView } from "@/components/tournament/MatchesView";
 import { PlayersTab } from "@/components/tournament/PlayersTab";
 import { useFlash } from "@/hooks/useFlash";
-import { useTournament } from "@/hooks/useTournament";
+import { useOpenRounds } from "@/hooks/useOpenRounds";
+import { useTournament, type UseTournament } from "@/hooks/useTournament";
+import { hasCollapsibleRounds } from "@/lib/open-rounds";
+import { activeSeat } from "@/lib/player-filter";
 import {
+  colorOf,
   colorsByPlayer,
+  completedByRound,
   computeStandings,
-  currentServer,
-  matchTotalPoints,
+  currentRound,
   MEDALS,
-  rebuildLiveRounds,
   scheduleSize,
   WIN_SCORE,
   type Match,
-  type ScoreField,
-  type ServerSide,
+  type TournamentState,
 } from "@/lib/tournament";
 
 type Tab = "matches" | "standings" | "players";
 
 const SAVED_FLASH_MS = 1400;
 
-type PlayerColors = ReadonlyMap<string, string>;
-
-/** Calendario e classifica contengono solo nomi della rosa: il ripiego serve al tipo della mappa. */
-function colorOf(colors: PlayerColors, player: string): string {
-  return colors.get(player) ?? "currentColor";
-}
-
 export function TournamentPage() {
   const navigate = useNavigate();
-  const {
-    loaded,
-    state,
-    saves,
-    saveFailed,
-    startTournament,
-    clearTournament,
-    resetScores,
-    renamePlayers,
-    changeScore,
-    assignServer,
-  } = useTournament();
-  const justSaved = useFlash(saves, SAVED_FLASH_MS);
-  const [tab, setTab] = useState<Tab>("matches");
+  const { loaded, state, ...tournament } = useTournament();
 
   // Se non c'è un torneo salvato → torna al setup.
   useEffect(() => {
@@ -55,18 +39,45 @@ export function TournamentPage() {
   }, [loaded, state, navigate]);
 
   if (!loaded || !state) return null;
+  return <ActiveTournament state={state} {...tournament} />;
+}
 
+type ActiveTournamentProps = Omit<UseTournament, "loaded" | "state"> & { state: TournamentState };
+
+/** Resta montato cambiando tab: qui vivono i turni aperti e il filtro, che così non si perdono. */
+function ActiveTournament(props: ActiveTournamentProps) {
+  const { state, saves, saveFailed } = props;
   const { players, matches } = state;
-  const liveRounds = rebuildLiveRounds(players, matches);
-  const standings = computeStandings(players, matches);
-  const colors = colorsByPlayer(players);
+  const justSaved = useFlash(saves, SAVED_FLASH_MS);
+  const headerRef = useRef<HTMLElement>(null);
+  const [tab, setTab] = useState<Tab>("matches");
+
+  const completed = useMemo(() => completedByRound(matches), [matches]);
+  const current = currentRound(players.length, completed);
+  const { openRounds, toggleRound, openRound, restartRounds } = useOpenRounds(current);
+  const [filterSeat, setFilterSeat] = useState<number | null>(null);
+
   const done = matches.filter((m) => m.winner).length;
   const total = scheduleSize(players.length).totalMatches;
   const pct = total === 0 ? 0 : Math.floor((done * 100) / total);
 
+  const canJump =
+    tab === "matches" &&
+    hasCollapsibleRounds(players.length) &&
+    activeSeat(filterSeat, players.length) === null;
+
+  // Turni aperti e filtro si azzerano qui, dove si sa se è un cambio di rosa o una rinomina.
+  const handleReplaceRoster = (names: string[]) => {
+    props.startTournament(names);
+    restartRounds();
+    setFilterSeat(null);
+  };
+
   const handleResetScores = () => {
-    if (window.confirm("Azzerare tutti i punteggi? La rosa e il calendario restano gli stessi."))
-      resetScores();
+    if (!window.confirm("Azzerare tutti i punteggi? La rosa e il calendario restano gli stessi."))
+      return;
+    props.resetScores();
+    restartRounds();
   };
 
   const handleNewTournament = () => {
@@ -75,12 +86,13 @@ export function TournamentPage() {
       !window.confirm("Iniziare un nuovo torneo? Verrà cancellato quello attuale.")
     )
       return;
-    clearTournament();
+    props.clearTournament();
   };
 
   return (
     <div className="min-h-screen bg-background text-foreground safe-x">
       <Header
+        headerRef={headerRef}
         playersCount={players.length}
         done={done}
         total={total}
@@ -93,17 +105,23 @@ export function TournamentPage() {
       <main className="mx-auto max-w-3xl px-3 py-5 sm:px-4 sm:py-6 safe-bottom">
         {tab === "matches" && (
           <MatchesView
-            rounds={liveRounds}
-            colors={colors}
-            onScoreChange={changeScore}
-            onAssignServer={assignServer}
+            players={players}
+            matches={matches}
+            completed={completed}
+            current={current}
+            openRounds={openRounds}
+            onToggleRound={toggleRound}
+            filterSeat={filterSeat}
+            onFilter={setFilterSeat}
+            onScoreChange={props.changeScore}
+            onAssignServer={props.assignServer}
           />
         )}
 
         {tab === "standings" && (
           <StandingsView
-            standings={standings}
-            colors={colors}
+            players={players}
+            matches={matches}
             allDone={done === total && total > 0}
           />
         )}
@@ -113,13 +131,18 @@ export function TournamentPage() {
             key={JSON.stringify(players)}
             players={players}
             hasResults={matches.length > 0}
-            onRename={renamePlayers}
-            onReplace={startTournament}
+            onRename={props.renamePlayers}
+            onReplace={handleReplaceRoster}
             onResetScores={handleResetScores}
             onNewTournament={handleNewTournament}
           />
         )}
       </main>
+
+      {/* Subito prima di «Salvato»: quando c'è, il CSS alza il messaggio sopra il pulsante. */}
+      {canJump && current !== null && (
+        <JumpToCurrentRound round={current} headerRef={headerRef} onOpenRound={openRound} />
+      )}
 
       {justSaved && !saveFailed && (
         <div className="saved-toast" role="status" aria-live="polite">
@@ -133,6 +156,7 @@ export function TournamentPage() {
 /* ─────────────────────────────  HEADER  ───────────────────────────── */
 
 function Header({
+  headerRef,
   playersCount,
   done,
   total,
@@ -141,6 +165,7 @@ function Header({
   onTab,
   saveFailed,
 }: {
+  headerRef: RefObject<HTMLElement | null>;
   playersCount: number;
   done: number;
   total: number;
@@ -157,6 +182,7 @@ function Header({
 
   return (
     <header
+      ref={headerRef}
       className="sticky top-0 z-50 border-b border-border safe-top"
       style={{ background: "var(--gradient-header)" }}
     >
@@ -214,186 +240,21 @@ function Header({
   );
 }
 
-/* ─────────────────────────────  MATCHES  ──────────────────────────── */
-
-function MatchesView({
-  rounds,
-  colors,
-  onScoreChange,
-  onAssignServer,
-}: {
-  rounds: ReturnType<typeof rebuildLiveRounds>;
-  colors: PlayerColors;
-  onScoreChange: (match: Match, field: ScoreField, value: string) => void;
-  onAssignServer: (match: Match, server: ServerSide) => void;
-}) {
-  return (
-    <div className="flex flex-col gap-5">
-      {rounds.map(({ round, matches: ms, resting }) => {
-        const completed = ms.filter((m) => m.winner).length;
-        const allDone = completed === ms.length && ms.length > 0;
-        return (
-          <section key={round} className={`round-block ${allDone ? "is-done" : ""}`}>
-            <div className="round-header">
-              <span className="round-badge">TURNO {round}</span>
-              <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                {completed}/{ms.length} completate
-              </span>
-              {allDone && (
-                <span className="ml-auto text-[9px] font-bold uppercase tracking-widest text-neon-lime">
-                  ✓ Completato
-                </span>
-              )}
-            </div>
-
-            {resting && (
-              <div className="flex items-center gap-2 border-b border-border bg-surface-1 px-4 py-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-                <span aria-hidden>🛋️</span>
-                <span>Riposa:</span>
-                <span
-                  className="player-dot"
-                  style={{ backgroundColor: colorOf(colors, resting) }}
-                />
-                <span style={{ color: colorOf(colors, resting) }}>{resting}</span>
-              </div>
-            )}
-
-            {ms.map((m) => (
-              <MatchRow
-                key={m.id}
-                match={m}
-                colors={colors}
-                onScoreChange={onScoreChange}
-                onAssignServer={onAssignServer}
-              />
-            ))}
-          </section>
-        );
-      })}
-    </div>
-  );
-}
-
-function MatchRow({
-  match,
-  colors,
-  onScoreChange,
-  onAssignServer,
-}: {
-  match: Match;
-  colors: PlayerColors;
-  onScoreChange: (match: Match, field: ScoreField, value: string) => void;
-  onAssignServer: (match: Match, server: ServerSide) => void;
-}) {
-  const c1 = colorOf(colors, match.p1);
-  const c2 = colorOf(colors, match.p2);
-  const winner = match.winner;
-  const total = matchTotalPoints(match);
-  const server = currentServer(match);
-  const canAssign = !winner && total === 0;
-
-  const inputStyle = (isWinner: boolean, color: string) =>
-    isWinner
-      ? {
-          borderColor: color,
-          color,
-          boxShadow: `0 0 12px color-mix(in oklab, ${color} 33%, transparent)`,
-        }
-      : undefined;
-
-  const ballForP1 = canAssign ? (
-    <button
-      type="button"
-      onClick={() => onAssignServer(match, "p1")}
-      className={`serve-assign-btn ${match.firstServer === "p1" ? "is-active" : ""}`}
-      aria-label={`Assegna la palla a ${match.p1}`}
-      aria-pressed={match.firstServer === "p1"}
-    >
-      🏓
-    </button>
-  ) : server === "p1" ? (
-    <span className="serve-ball animate-fade-in" aria-label={`Al servizio: ${match.p1}`}>
-      🏓
-    </span>
-  ) : null;
-
-  const ballForP2 = canAssign ? (
-    <button
-      type="button"
-      onClick={() => onAssignServer(match, "p2")}
-      className={`serve-assign-btn ${match.firstServer === "p2" ? "is-active" : ""}`}
-      aria-label={`Assegna la palla a ${match.p2}`}
-      aria-pressed={match.firstServer === "p2"}
-    >
-      🏓
-    </button>
-  ) : server === "p2" ? (
-    <span className="serve-ball animate-fade-in" aria-label={`Al servizio: ${match.p2}`}>
-      🏓
-    </span>
-  ) : null;
-
-  return (
-    <div className={`match-card ${winner ? "is-done" : ""}`}>
-      {/* P1 */}
-      <div className="player-side">
-        <span className="player-dot" style={{ backgroundColor: c1 }} />
-        {ballForP1}
-        <span className="player-name" style={{ color: winner === match.p1 ? c1 : undefined }}>
-          {match.p1}
-        </span>
-        {winner === match.p1 && <span aria-hidden>🏆</span>}
-      </div>
-
-      {/* Score */}
-      <div className="score-zone">
-        <input
-          type="text"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          aria-label={`Punteggio ${match.p1}`}
-          value={match.score1}
-          onChange={(e) => onScoreChange(match, "score1", e.target.value)}
-          className={`score-input ${winner === match.p2 ? "is-loser" : ""}`}
-          style={inputStyle(winner === match.p1, c1)}
-        />
-        <span className="text-xl font-black text-muted-foreground">:</span>
-        <input
-          type="text"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          aria-label={`Punteggio ${match.p2}`}
-          value={match.score2}
-          onChange={(e) => onScoreChange(match, "score2", e.target.value)}
-          className={`score-input ${winner === match.p1 ? "is-loser" : ""}`}
-          style={inputStyle(winner === match.p2, c2)}
-        />
-      </div>
-
-      {/* P2 */}
-      <div className="player-side right">
-        {winner === match.p2 && <span aria-hidden>🏆</span>}
-        <span className="player-name" style={{ color: winner === match.p2 ? c2 : undefined }}>
-          {match.p2}
-        </span>
-        {ballForP2}
-        <span className="player-dot" style={{ backgroundColor: c2 }} />
-      </div>
-    </div>
-  );
-}
-
 /* ───────────────────────────  STANDINGS  ──────────────────────────── */
 
 function StandingsView({
-  standings,
-  colors,
+  players,
+  matches,
   allDone,
 }: {
-  standings: ReturnType<typeof computeStandings>;
-  colors: PlayerColors;
+  players: string[];
+  matches: Match[];
   allDone: boolean;
 }) {
+  // Si calcola qui e non nella pagina: serve solo con la tab Classifica aperta.
+  const standings = useMemo(() => computeStandings(players, matches), [players, matches]);
+  const colors = useMemo(() => colorsByPlayer(players), [players]);
+
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
       {allDone && standings[0] && (

@@ -1,6 +1,6 @@
 # Piano — Giocatori senza limite, correzioni e audit
 
-Stato al 2026-12-22. Branch di lavoro: `wip-giocatori-illimitati`, partito da `develop`. La F1 è chiusa; ciò che
+Stato al 2026-12-23. Branch di lavoro: `wip-giocatori-illimitati`, partito da `develop`. F1 e F2 sono chiuse; ciò che
 resta in `bozza/` è materiale delle fasi successive, da cancellare prima di unire a `develop`.
 
 ## Richiesta e decisioni di Matteo (2026-12-21)
@@ -17,8 +17,8 @@ Audit e controllo delle vulnerabilità, migliorie, nessun limite al numero di gi
 | Fase | Contenuto                                                                                                                                                             | Stato                            |
 | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
 | F1   | Logica, salvataggio e rosa: portare in `src/` le bozze di `lib`, hook, editor, incolla elenco, tab Giocatori; adattare setup e pagina torneo; via il limite, minimo 2 | ✅ 2026-12-22, vedi «F1 — Prove» |
-| F2   | Turni richiudibili, filtro per giocatore e prestazioni con 12, 40, 100 e 200 giocatori                                                                                | ⬜                               |
-| F3   | Dipendenze: chiudere i 6 avvisi di `npm audit`                                                                                                                        | ⬜                               |
+| F2   | Turni richiudibili, filtro per giocatore e prestazioni con 12, 40, 100 e 200 giocatori                                                                                | ✅ 2026-12-23, vedi «F2 — Prove» |
+| F3   | Dipendenze: chiudere i 6 avvisi di `npm audit`, Nitro 3.0.261211-rc, il resto all'ultima versione compatibile                                                         | ⬜                               |
 | F4   | Audit: verificare le relazioni già pronte, completare le aree mancanti, correggere                                                                                    | ⏳ sicurezza, molti-giocatori    |
 | F5   | PWA (avviso di aggiornamento, offline) e header di sicurezza                                                                                                          | ⬜                               |
 
@@ -137,13 +137,111 @@ Scelte tecniche:
 - Prestazioni da misurare con la build di produzione a 390 px, con 12, 40, 100 e 200 giocatori: elementi nel DOM e
   tempo per cifra, da confrontare con le misure di partenza qui sopra.
 
+Precisazioni decise durante la fase:
+
+- «Azzera punteggi» lascia aperto solo il turno 1 e tiene il filtro.
+- «Salvato» sale sopra il pulsante quando ci sono tutti e due.
+- Con il filtro e una rosa dispari si legge anche il turno di riposo.
+- Le parti del `MatchRow` stanno in `MatchRow.tsx`; la logica pura in `src/lib/open-rounds.ts` e `src/lib/player-filter.ts`.
+- `vitest.config.ts` è nuovo: con `vite.config.ts` il plugin di Nitro impedisce ai test di importare React.
+
+## F2 — Prove (2026-12-23)
+
+- **Cancelli** sull'albero finale: lint 0 errori e 0 avvisi, typecheck pulito, 162 test verdi su 162, build riuscita con
+  15 voci nel precache. Le due in più sono file in cui la build ora divide il JavaScript (`rolldown-runtime`,
+  `useNavigate`).
+- **Service Worker**: con Service Worker e cache della F1 attivi, `/` e `/tournament` caricano i file nuovi; uno solo
+  attivo, nessuno in attesa, precache di 15 voci su 15 senza residui, `/sw.js` 200 e identico a quello della build. A server
+  spento `/` e `/tournament` si aprono con il torneo.
+- **12 giocatori**: l'HTML di `main` è identico a quello della F1 e così le posizioni di intestazione, turni e righe;
+  niente filtro né pulsante.
+- **13 e 40 giocatori**, 390 px:
+  - turni aperti e chiusi con il tocco e da tastiera; «1» e poi «10» nell'ultima partita: il turno resta aperto, il
+    campo tiene il fuoco, si apre il successivo e la pagina non si sposta di un pixel (a 40 giocatori il «10» è
+    arrivato al campo in un colpo solo);
+  - pulsante assente dentro il turno in corso, anche a metà di un turno da 20 partite; il titolo arriva 8 px sotto
+    l'intestazione, anche con l'avviso di salvataggio fallito; ultima riga libera di 12-13 px, «Salvato» 8 px più su
+    del pulsante. Se l'ultimo turno è corto la pagina finisce prima, ma si vede tutto;
+  - filtro: ordine di turno, punteggi e palla da lì, rinomina seguita, cambio di rosa che azzera tutto;
+  - turni aperti e filtro restano dopo la Classifica; dopo la ricarica è aperto solo il turno in corso;
+  - nessuno scorrimento orizzontale a 360, 390 e 430 px; nessun errore in console.
+- **Non provato**: Safari e iOS (niente simulatore, per scelta) e l'impostazione reale di riduzione del movimento, che è
+  stata solo simulata.
+
+Misure prima (F1) e dopo (F2): stesso script, stesso torneo giocato a metà, build di produzione, Mac, 390 px. Tempo
+dall'inserimento della cifra alla fine del layout, mediana e massimo di 24 cifre.
+
+| Giocatori | Elementi        | Per cifra (ms)          | Classifica → Partite (ms) | Con il filtro: elementi, ms per cifra |
+| --------- | --------------- | ----------------------- | ------------------------- | ------------------------------------- |
+| 12        | 939 → 941       | 1,4 / 2,2 → 1,2 / 1,4   | 7,2 → 7,3                 | –                                     |
+| 40        | 9.997 → 700     | 6,6 / 7,5 → 1,3 / 1,5   | 50,6 → 5,7                | 637, 1,3                              |
+| 100       | 62.407 → 1.660  | 35,8 / 55,7 → 2,6 / 3,1 | 298 → 10,6                | 1.507, 2,7                            |
+| 200       | 249.757 → 3.260 | 161 / 189 → 6,8 / 10,6  | 1.160 → 18,0              | 2.957, 7,0                            |
+
+A 12 giocatori i 2 elementi in più sono i `modulepreload` dei due file nuovi, nell'intestazione della pagina. I 64 ms per
+cifra delle misure di partenza a 100 giocatori non si sono ripetuti: con questo metodo la F1 ne fa 36. Aprire un turno
+costa 2,6 ms a 40 giocatori e 10,8 a 200.
+
 ## F3 — Dipendenze: decisioni
 
-`npm audit fix` senza `--force`; `overrides` per `glob` dentro `workbox-build` (chiede `^11`, serve almeno la
-14), poi controllare che il precache abbia ancora circa 13 voci. `nitro` resta alla versione esatta e
-TypeScript a `~6.0` (typescript-eslint 8.77 chiede ancora `<6.1`). Solo versioni con almeno 3 giorni; al
-2026-12-21: vite 8.4.4, typescript-eslint 8.76.0, minimatch 11.0.18, glob 14.0.9, cross-spawn 7.1.2,
-terser 5.51.4, react-router 1.171.0, react-start 1.170.1.
+Metodo: savvy flow, un worker per volta. Controllo rifatto il 2026-12-23: gli avvisi di `npm audit` sono ancora 6, uno
+critico (`cross-spawn`) e 5 moderati (`terser`, `minimatch`, `glob` e, di riflesso, `workbox-build` e `vite-plugin-pwa`).
+
+Scelta di Matteo (2026-12-23): `nitro` passa da `3.0.261103-rc` a `3.0.261211-rc`, sempre a versione esatta. Non
+chiude avvisi, ma porta 74 correzioni e cambia il motore del server (H3 2.1, srvx 1.0.10): servono prove in più, qui sotto.
+
+Scelte tecniche:
+
+- **Solo versioni con almeno 3 giorni**, da ricontrollare alla data della sessione. Per non prendere per sbaglio una
+  transitiva appena uscita si può usare `npm install --before=<data>`. Mai `npm audit fix --force`: riporterebbe
+  indietro `workbox-build` e `vite-plugin-pwa`.
+- `cross-spawn` e `terser` si chiudono con `npm audit fix`, senza `overrides`: le versioni corrette rientrano già negli
+  intervalli richiesti.
+- `glob`: `workbox-build` 7.4.1, l'ultima, chiede `^11.0.1`. Serve un `overrides` limitato a `workbox-build` con
+  `glob` `^14.0.9`. La 13.0.7 chiude l'avviso di `glob` ma chiede `minimatch` `^10.2.2`, che è nell'elenco dei vulnerabili;
+  la 15 è un salto in più senza vantaggi. `workbox-build` usa solo `globSync` con `cwd`, `follow` e `ignore`.
+- `minimatch`: serve almeno la 11.0.10, sia per ESLint sia sotto `glob`.
+- TypeScript resta a `~6.0`: anche typescript-eslint 8.77.0 chiede `<6.1.0`.
+- Le altre dipendenze salgono all'ultima versione compatibile, come dice `AGENTS.md`.
+
+Versioni al 2026-12-23 con almeno 3 giorni (fra parentesi quella più recente, ancora troppo nuova):
+
+| Pacchetto                      | Oggi           | Obiettivo                 |
+| ------------------------------ | -------------- | ------------------------- |
+| `nitro`                        | 3.0.261103-rc  | 3.0.261211-rc (261221-rc) |
+| `vite`                         | 8.3.8          | 8.4.4 (8.4.5)             |
+| `@vitejs/plugin-react`         | 6.3.0          | 6.3.1 (6.4.0)             |
+| `@tanstack/react-router`       | 1.170.46       | 1.171.0                   |
+| `@tanstack/react-start`        | 1.169.7        | 1.170.1                   |
+| `typescript-eslint`            | 8.73.0         | 8.76.0 (8.77.0)           |
+| `eslint`                       | 10.15.0        | 10.17.0                   |
+| `eslint-config-prettier`       | 10.1.8         | 10.2.0                    |
+| `prettier`                     | 3.10.1         | 3.10.3                    |
+| `globals`                      | 17.14.0        | 17.15.0 (17.15.1)         |
+| `vitest`                       | 5.1.1          | 5.1.2                     |
+| `@types/node`, `@types/react`  | 26.6.6, 19.3.0 | 26.6.12, 19.3.4           |
+| `lucide-react`                 | 1.76.0         | 1.94.0 (1.96.0)           |
+| `tailwind-merge`               | 3.7.0          | 3.7.3                     |
+| `tw-animate-css`               | 1.4.0          | 1.5.0                     |
+| `cross-spawn` (transitiva)     | 7.0.6          | 7.1.2                     |
+| `terser` (transitiva)          | 5.51.2         | 5.51.4                    |
+| `glob` (sotto `workbox-build`) | 11.1.0         | 14.0.9                    |
+| `minimatch` (transitiva)       | 11.0.9, 10.2.6 | 11.0.19 (11.0.22)         |
+
+Ordine: prima gli avvisi di sicurezza, poi `nitro` da solo, poi il resto, con i cancelli dopo ogni passo. Così, se
+qualcosa si rompe, si sa quale aggiornamento è stato.
+
+Prove richieste:
+
+- `npm audit` a 0 avvisi, oppure ognuno di quelli rimasti spiegato; `npm ls` senza errori;
+- build con il preset predefinito e con `NITRO_PRESET=vercel`: `sw.js` nella cartella servita e precache completo in
+  tutte e due (al 2026-12-23 sono 15 voci, 9 delle quali in `assets/`; il numero può cambiare con la divisione dei file);
+- browser a 390 px sulla build di produzione: `/sw.js` 200, passaggio dal Service Worker della F2, reload offline di
+  `/` e `/tournament`, un giro rapido delle tre tab con 12 e 40 giocatori, console senza errori;
+- se `lucide-react` o `tw-animate-css` cambiano l'aspetto di qualcosa, si vede qui.
+
+Da guardare già che ci si è: se con il nuovo Nitro i test importano React anche con `vite.config.ts`, `vitest.config.ts` non
+serve più; e l'avviso su `inlineDynamicImports` durante la build.
 
 ## F4 — Audit
 
@@ -157,6 +255,7 @@ di Matteo, 2026-12-22). Da guardare qui anche:
 - testi del difetto 10: `DefaultErrorComponent` in inglese e il commento su Cloudflare in `src/sw.ts`;
 - a 390 px i nomi si troncano quando c'è la palla da assegnare («Gioc…»: con molti nomi simili non si distinguono) e
   la terza tab esce dal bordo destro;
+- a 360 px l'intestazione dei turni richiudibili va su due righe dal turno 10 in poi: si legge, ma le altezze sono diverse;
 - la classe `animate-fade-in` della pallina non esiste negli stili, quindi l'animazione non parte;
 - `renamePlayers` con nomi identici restituisce uno stato nuovo, contro quanto dice il commento sopra le modifiche al
   torneo; oggi l'interfaccia non ci arriva.
@@ -167,6 +266,10 @@ di Matteo, 2026-12-22). Da guardare qui anche:
   `skipWaiting()` in `install`. Rischio: mentre il nuovo Service Worker aspetta, `NetworkFirst` può mettere in
   cache HTML nuovo con il precache vecchio e rompere l'offline. Provare con due build consecutive e con il
   passaggio dal Service Worker oggi in produzione.
+- L'avviso «Nuova versione» sta in basso, nello stesso punto del pulsante «Vai al turno in corso» e di «Salvato»: quando
+  comincerà a comparire vanno impilati.
+- Nella cache degli asset caricati (`assets-v3`) restano i file della versione precedente fino alla scadenza; il precache
+  invece si pulisce.
 - Header (`nosniff`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors`) in un punto valido sia in
   locale sia nell'output Vercel. CSP degli script solo se regge idratazione e pagina offline.
 - Il README cita l'avviso «Nuova versione» e le preview Vercel, che `vercel.json` spegne: allinearlo qui.

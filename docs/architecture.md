@@ -16,7 +16,7 @@ Panoramica tecnica di **Round Robin Arena**.
 | Deploy target | Vercel (SSR come Vercel Function via preset Nitro `vercel`) |
 | Runtime | Node.js 26 LTS (`.nvmrc`, `engines`) |
 | Package manager | npm (`package-lock.json`) |
-| Test | Vitest (`src/lib/*.test.ts`, accanto ai file) |
+| Test | Vitest, accanto ai file: logica (`src/lib/*.test.ts`) e markup della tab Partite (`.test.tsx`), senza DOM; `vitest.config.ts` tiene Nitro fuori dai test |
 
 Nessun backend, nessun database, nessuna autenticazione. Il rendering lato server serve solo a
 produrre l'HTML iniziale: lo stato vive interamente nel browser.
@@ -50,10 +50,13 @@ TournamentState = {
 
 Tutto il resto si ricava:
 
-- I **turni** da `players` + `matches` via `rebuildLiveRounds`; il **totale partite** da `scheduleSize`.
+- Il **calendario** da `players`, un turno per volta con `generateRound`: in ogni partita la tab Partite mette i dati di
+  `matches`, trovati per id. Il **totale partite** viene da `scheduleSize`.
+- Il **turno in corso** (il primo non completato) via `completedByRound` e `currentRound`.
 - La **classifica** via `computeStandings`, i **colori** via `colorsByPlayer`.
 
-Non c'è caching: ogni modifica di score scatena un re-render che ricalcola turni e classifica.
+Digitando una cifra si ridisegna solo la partita toccata: righe e turni sono memoizzati, e i turni chiusi ricevono
+sempre la stessa mappa vuota di risultati. La classifica si calcola solo con la tab Classifica aperta.
 
 ### API di `useTournament`
 
@@ -82,6 +85,24 @@ tasto indietro non rimbalza fra le due pagine.
 La tab Giocatori lavora su una bozza (`src/lib/roster-draft.ts`) in cui ogni riga ha un id proprio: così
 correggere un nome (rinomina, i punteggi restano) si distingue dal togliere un giocatore e aggiungerne
 un altro (cambio di rosa, il torneo riparte dopo una conferma).
+
+### Tab Partite oltre 12 giocatori
+
+Fino a 12 giocatori (`ALL_ROUNDS_OPEN_UP_TO`) i turni sono tutti aperti e non c'è altro. Oltre:
+
+- **Turni richiudibili.** Nel DOM ci sono solo le righe dei turni aperti. All'inizio è aperto il turno in corso;
+  quando cambia si apre anche il nuovo, e nessuno si richiude da solo. L'apertura è uno stato esplicito
+  (`src/lib/open-rounds.ts`, `useOpenRounds`), mai ricavata da «turno completo»: digitando un punteggio una
+  partita può risultare conclusa per un attimo.
+- **Filtro per giocatore** (`src/lib/player-filter.ts`): le partite di uno solo, sempre in ordine di turno
+  (`playerSchedule`). Ricorda il posto in rosa, quindi una rinomina lo segue.
+- **«Vai al turno in corso»** (`JumpToCurrentRound`): compare quando la sezione del turno in corso è fuori
+  dall'area fra intestazione e pulsante. `useRoundOutOfView` la osserva con un `IntersectionObserver` e
+  aggiorna `--sticky-header-height`, il margine di scorrimento, quando l'intestazione cambia altezza.
+  Lo spazio del pulsante in basso è `--jump-strip`, in `src/styles.css`.
+
+Turni aperti e filtro vivono nella pagina e non nella tab, che si smonta a ogni cambio. Un cambio di rosa li
+azzera entrambi, «Azzera punteggi» solo i turni aperti, una rinomina nessuno dei due.
 
 ## Persistenza
 
@@ -169,7 +190,7 @@ SW custom in `src/sw.ts` (strategia `injectManifest`), configurato in `vite.conf
    e manifest entrano nel precache.
 
 Dopo ogni modifica a build, routing o SW verificare: `sw.js` presente nella cartella servita,
-precache con 13 voci circa (asset + icone + manifest), `/sw.js` risponde 200, reload offline ok.
+precache con 15 voci circa (asset + icone + manifest), `/sw.js` risponde 200, reload offline ok.
 
 ### Registrazione condizionale
 

@@ -41,6 +41,12 @@ export type Match = {
   firstServer?: ServerSide | null;
 };
 
+/** Ciò che si può fare su una partita dalla tab Partite. */
+export type MatchActions = {
+  onScoreChange: (match: Match, field: ScoreField, value: string) => void;
+  onAssignServer: (match: Match, server: ServerSide) => void;
+};
+
 export const SERVE_SWITCH_EVERY = 5;
 
 /** Punti totali "veri" giocati nel match (esclude il punto fittizio per la palla). */
@@ -143,6 +149,23 @@ export function generateRound(players: readonly string[], round: number): Round 
 export function generateRounds(players: readonly string[]): Round[] {
   const { rounds } = scheduleSize(players.length);
   return Array.from({ length: rounds }, (_, i) => generateRound(players, i + 1));
+}
+
+export type PlayerSchedule = {
+  /** Le partite del giocatore, in ordine di turno. */
+  matches: Match[];
+  /** Il turno in cui riposa, o `null` se la rosa è pari. */
+  restingRound: number | null;
+};
+
+/** Il calendario di un solo giocatore, indicato dal suo posto in rosa (da 0). */
+export function playerSchedule(players: readonly string[], seat: number): PlayerSchedule {
+  const player = players[seat];
+  const rounds = generateRounds(players);
+  return {
+    matches: rounds.flatMap((r) => r.matches.filter((m) => m.p1 === player || m.p2 === player)),
+    restingRound: rounds.find((r) => r.resting === player)?.round ?? null,
+  };
 }
 
 /** Turni con i risultati già inseriti al loro posto. */
@@ -322,6 +345,13 @@ export function playerColor(seat: number): string {
   return `oklch(0.8 0.16 ${hue})`;
 }
 
+export type PlayerColors = ReadonlyMap<string, string>;
+
 export function colorsByPlayer(players: readonly string[]): Map<string, string> {
   return new Map(players.map((player, seat) => [player, playerColor(seat)]));
+}
+
+/** Calendario e classifica contengono solo nomi della rosa: il ripiego serve al tipo della mappa. */
+export function colorOf(colors: PlayerColors, player: string): string {
+  return colors.get(player) ?? "currentColor";
 }

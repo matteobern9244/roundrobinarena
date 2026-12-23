@@ -39,6 +39,7 @@ node .output/server/index.mjs      # prova la build di produzione su http://loca
   formato salvato, `browser-storage.ts` il `localStorage`.
 - `src/lib/roster-draft.ts`, `src/lib/player-names.ts` — bozza della rosa (rinomina o cambio) e
   lettura degli elenchi incollati.
+- `src/lib/open-rounds.ts`, `src/lib/player-filter.ts` — tab Partite oltre 12 giocatori: turni aperti e filtro.
 - `src/hooks/useTournament.ts`, `src/hooks/useTheme.ts`, `src/hooks/useHydrated.ts` — stato e
   lettura di API browser dopo l'idratazione; `useFlash.ts` per il «Salvato» a tempo.
 - `src/routes/` — solo definizioni `Route` (`__root.tsx` con meta e link, `index.tsx`, `tournament.tsx`);

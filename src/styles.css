@@ -179,6 +179,21 @@
   --top-mix: 12%;
 }
 
+/*
+ * Striscia in basso occupata dal pulsante «Vai al turno in corso» (16px di distacco + 44px),
+ * area sicura compresa. Registrata come lunghezza: così il browser la risolve in pixel e la può
+ * leggere anche `useRoundOutOfView`.
+ */
+@property --jump-strip {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 60px;
+}
+
+:root {
+  --jump-strip: calc(env(safe-area-inset-bottom, 0px) + 60px);
+}
+
 @layer base {
   * {
     border-color: var(--color-border);
@@ -313,6 +328,128 @@
     letter-spacing: 3px;
     color: var(--color-neon-cyan);
     text-shadow: 0 0 8px color-mix(in oklab, var(--neon-cyan) 40%, transparent);
+  }
+
+  /* Turno richiudibile (oltre 12 giocatori): tutta l'intestazione è un pulsante */
+  .round-block.is-collapsible {
+    scroll-margin-top: calc(var(--sticky-header-height, 0px) + 8px);
+  }
+
+  .round-header.is-toggle {
+    width: 100%;
+    min-height: 44px; /* touch target accessibile */
+    gap: 10px;
+    flex-wrap: nowrap;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.2s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Da chiuso il bordo è già quello del riquadro */
+  .round-header.is-toggle[aria-expanded="false"] {
+    border-bottom: none;
+  }
+
+  /* All'interno: il riquadro ha `overflow: hidden` */
+  .round-header.is-toggle:focus-visible {
+    outline: 2px solid var(--color-neon-cyan);
+    outline-offset: -3px;
+    border-radius: var(--radius-xl);
+  }
+
+  @media (hover: hover) {
+    .round-header.is-toggle:hover {
+      background: var(--color-surface-3);
+    }
+  }
+
+  /* Se lo spazio non basta va a capo il conteggio, non l'etichetta né la freccia */
+  .round-title {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 12px;
+    min-width: 0;
+  }
+
+  .round-tag {
+    flex-shrink: 0;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .round-chevron,
+  .player-filter::after {
+    width: 8px;
+    height: 8px;
+    border: solid var(--color-muted-foreground);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+
+  .round-chevron {
+    flex-shrink: 0;
+    margin: 0 2px;
+    transition: transform 0.2s;
+  }
+
+  [aria-expanded="true"] > .round-chevron {
+    transform: translateY(2px) rotate(225deg);
+  }
+
+  /* Numero del turno sopra ogni partita, con il filtro per giocatore attivo */
+  .match-round {
+    padding: 6px 12px;
+    background: var(--color-surface-1);
+    color: var(--color-muted-foreground);
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 3px;
+  }
+
+  .player-filter {
+    position: relative;
+  }
+
+  .player-filter::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 4px);
+    right: 18px;
+    pointer-events: none;
+  }
+
+  .player-filter select {
+    width: 100%;
+    min-height: 44px; /* touch target accessibile */
+    padding: 8px 40px 8px 14px;
+    background: var(--color-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    color: var(--color-foreground);
+    font-family: var(--font-mono);
+    font-size: 16px; /* sotto i 16px iOS ingrandisce la pagina al tocco */
+    font-weight: 700;
+    text-overflow: ellipsis;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .player-filter select:focus {
+    border-color: var(--color-neon-cyan);
+  }
+
+  /* L'ultima riga deve poter salire sopra il pulsante sospeso */
+  .jump-room {
+    padding-bottom: calc(var(--jump-strip) + 12px);
   }
 
   .match-card {
@@ -554,6 +691,41 @@
     }
   }
 
+  /* Sotto l'intestazione e l'avviso di aggiornamento (z-index 50) */
+  .jump-button {
+    position: fixed;
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+    transform: translateX(-50%);
+    z-index: 40;
+    height: 44px;
+    padding: 0 20px;
+    background: var(--color-card);
+    border: 1px solid var(--color-neon-cyan);
+    border-radius: 999px;
+    color: var(--color-neon-cyan);
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow: 0 4px 20px color-mix(in oklab, var(--neon-cyan) 30%, transparent);
+    cursor: pointer;
+    transition: background 0.2s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .jump-button:focus-visible {
+    outline: 2px solid var(--color-neon-cyan);
+    outline-offset: 2px;
+  }
+
+  @media (hover: hover) {
+    .jump-button:hover {
+      background: color-mix(in oklab, var(--neon-cyan) 12%, var(--color-card));
+    }
+  }
+
   /* Toast "Salvato" — stato fluttuante in basso, fuori dal flusso */
   .saved-toast {
     position: fixed;
@@ -573,6 +745,10 @@
     box-shadow: 0 4px 20px color-mix(in oklab, var(--neon-lime) 30%, transparent);
     animation: toast-in 0.25s ease-out;
     pointer-events: none;
+  }
+
+  .jump-button + .saved-toast {
+    bottom: calc(var(--jump-strip) + 8px);
   }
 
   @keyframes toast-in {

@@ -10,6 +10,8 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e la v
 - **Nessun limite al numero di giocatori** e minimo di 2: prima erano da 3 a 12. Dal tredicesimo i colori sono generati.
 - Stato del torneo in uno store unico (`src/lib/tournament-store.ts`) condiviso da tutte le pagine; più schede aperte restano allineate.
 - Id delle partite di posizione (`r2-m1`) in memoria, e solo le partite con dati. Il formato salvato resta leggibile dalla versione precedente: un torneo in corso sopravvive a un ritorno indietro (con più di 12 giocatori si vede ma non si continua).
+- Oltre 12 giocatori la tab Partite apre solo il turno in corso; gli altri si aprono e si chiudono toccando l'intestazione. Completato un turno si apre il successivo, senza spostare la pagina. Fino a 12 giocatori non cambia nulla.
+- Inserire i punteggi è più rapido nei tornei grandi: si ridisegna solo la partita toccata, e la classifica si calcola solo quando la si guarda.
 - Percentuale di avanzamento arrotondata per difetto: 100% solo a torneo finito.
 - Il passaggio fra setup e torneo sostituisce la voce nella cronologia: il tasto indietro non rimbalza più fra le due pagine.
 - Campi della rosa a 16 px su mobile, così iOS non ingrandisce la pagina al tocco.
@@ -23,6 +25,8 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e la v
 - Componente d'errore del router adeguato al tipo `unknown` dell'errore in TanStack Router.
 
 ### Added
+- **Filtro per giocatore** nella tab Partite, oltre 12 giocatori: le sue partite in ordine di turno, con il turno di riposo se la rosa è dispari.
+- Pulsante **Vai al turno in corso**, oltre 12 giocatori: compare in basso quando quel turno è fuori vista.
 - **Incolla elenco**: aggiunge o sostituisce molti nomi insieme; funziona anche incollando un elenco su più righe dentro un campo nome.
 - Pulsante **Azzera punteggi** nella tab Giocatori: stessa rosa, stesso calendario.
 - Invio nel campo di un nome passa al successivo; dall'ultimo aggiunge un giocatore.

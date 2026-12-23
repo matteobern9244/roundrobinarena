@@ -20,6 +20,7 @@ Web app per gestire un torneo di ping pong **all vs all** (round-robin) da 2 gio
 - **Classifica real-time**: aggiorna istantaneamente vittorie, sconfitte, punti fatti/subiti e differenza punti a ogni modifica di score.
 - **Ordinamento classifica**: vittorie → differenza punti → punti fatti.
 - **Champion banner** quando il torneo è completo.
+- **Tornei grandi** (oltre 12 giocatori): turni richiudibili con aperto quello in corso, filtro per giocatore e pulsante «Vai al turno in corso».
 - **3 viste a tab**: Partite · Classifica · Giocatori.
 - **Rinomina giocatori a torneo in corso** mantenendo i punteggi.
 - **Azzera punteggi** (stessa rosa, stesso calendario) o **Nuovo torneo** (torna al setup), nella tab Giocatori.
@@ -57,6 +58,12 @@ src/
 │   ├── DefaultErrorComponent.tsx # Pagina d'errore del router
 │   ├── setup/SetupPage.tsx # Setup torneo (selezione giocatori)
 │   ├── tournament/TournamentPage.tsx # Pagina torneo: tab Partite / Classifica / Giocatori
+│   ├── tournament/MatchesView.tsx # Tab Partite: filtro ed elenco dei turni
+│   ├── tournament/RoundSection.tsx # Un turno, sempre aperto o richiudibile
+│   ├── tournament/MatchRow.tsx # Riga di una partita: palla, nomi, punteggi
+│   ├── tournament/PlayerFilter.tsx # Scelta del giocatore da filtrare
+│   ├── tournament/PlayerMatches.tsx # Partite di un solo giocatore
+│   ├── tournament/JumpToCurrentRound.tsx # Pulsante "Vai al turno in corso"
 │   ├── tournament/PlayersTab.tsx # Tab Giocatori: modifica rosa, azzera punteggi, nuovo torneo
 │   ├── PlayersEditor.tsx   # Editor rosa (da 2 giocatori in su, validazione)
 │   ├── PasteNames.tsx      # Pannello "Incolla elenco"
@@ -65,6 +72,8 @@ src/
 │   └── UpdatePrompt.tsx    # Toast "Nuova versione disponibile"
 ├── hooks/
 │   ├── useTournament.ts    # Stato torneo e azioni per le pagine
+│   ├── useOpenRounds.ts    # Turni aperti nella tab Partite
+│   ├── useRoundOutOfView.ts # Turno in corso fuori vista
 │   ├── useFlash.ts         # Messaggio a tempo ("Salvato")
 │   ├── useTheme.ts         # Tema con preferenza OS, hydration-safe
 │   └── useHydrated.ts      # true solo dopo l'idratazione
@@ -73,9 +82,12 @@ src/
 │   ├── tournament-store.ts # Stato unico del torneo + esito dei salvataggi
 │   ├── tournament-storage.ts # Formato salvato: scrittura e lettura tollerante
 │   ├── browser-storage.ts  # Accesso a localStorage
+│   ├── open-rounds.ts      # Turni aperti: apertura, chiusura, turno in corso
+│   ├── player-filter.ts    # Filtro per giocatore: ordine dei nomi, posto valido
+│   ├── round-section.ts    # Id della sezione di un turno
 │   ├── roster-draft.ts     # Bozza della rosa: rinomina o cambio di giocatori
 │   ├── player-names.ts     # Lettura di un elenco di nomi incollato
-│   └── *.test.ts           # Test Vitest accanto ai file
+│   └── *.test.ts           # Test Vitest accanto ai file (anche MatchesView.test.tsx)
 ├── sw.ts                   # Service Worker custom (Workbox)
 ├── pwa-register.ts         # Registrazione condizionale del SW
 └── styles.css              # Tokens design system, neon arcade
@@ -102,7 +114,7 @@ npm run format
 
 1. **Setup**: scegli i giocatori, almeno 2 (puoi rinominarli, aggiungerli, rimuoverli o incollare un elenco). Vedi anteprima turni/partite.
 2. **Inizia torneo** → vai alla pagina `/tournament`.
-3. **Tab Partite**: inserisci i punteggi (0–11) per ogni match. Il vincitore (e la classifica) si aggiorna istantaneamente.
+3. **Tab Partite**: inserisci i punteggi (0–11) per ogni match. Il vincitore (e la classifica) si aggiorna istantaneamente. Oltre 12 giocatori è aperto solo il turno in corso: gli altri si aprono con un tocco, e il filtro mostra le partite di un giocatore solo.
 4. **Tab Classifica**: tabella compatta + griglia 2-colonne con card colorate per giocatore, barra win-rate, medaglia per le prime tre posizioni.
 5. **Tab Giocatori**: rinomina i partecipanti senza perdere i punteggi. Togliere o aggiungere qualcuno cambia la rosa e azzera il torneo, dopo una conferma.
 6. **Azzera punteggi** (tab Giocatori): cancella i punteggi, rosa e calendario restano gli stessi.

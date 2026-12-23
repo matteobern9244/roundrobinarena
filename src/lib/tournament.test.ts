@@ -13,6 +13,7 @@ import {
   MIN_PLAYERS,
   newTournament,
   PLAYER_COLORS,
+  playerSchedule,
   rebuildLiveRounds,
   recordScore,
   renamePlayers,
@@ -398,5 +399,23 @@ describe("modifiche al torneo", () => {
 
   it("azzerare i risultati mantiene rosa e calendario", () => {
     expect(clearResults(state)).toEqual({ players: roster, matches: [] });
+  });
+});
+
+describe("playerSchedule", () => {
+  const pairs = (players: string[], seat: number) =>
+    playerSchedule(players, seat).matches.map((m) => `${m.round}: ${m.p1}-${m.p2}`);
+
+  it("dà le partite del posto indicato in ordine di turno", () => {
+    expect(pairs(["A", "B", "C", "D", "E"], 2)).toEqual(["1: C-D", "2: B-C", "3: E-C", "4: A-C"]);
+  });
+
+  it("con una rosa dispari dice in quale turno riposa", () => {
+    expect(playerSchedule(["A", "B", "C", "D", "E"], 2).restingRound).toBe(5);
+    expect(playerSchedule(["A", "B", "C", "D", "E"], 0).restingRound).toBe(1);
+  });
+
+  it("con una rosa pari non riposa mai", () => {
+    expect(playerSchedule(["A", "B", "C", "D"], 1).restingRound).toBeNull();
   });
 });

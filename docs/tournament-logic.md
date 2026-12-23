@@ -18,7 +18,8 @@ aureo: sempre lo stesso per la stessa posizione. Non essendo esadecimale, per la
 ## Generazione dei round (algoritmo di Berger)
 
 `generateRounds(players): Round[]` — tutto il calendario; `generateRound(players, round)` ne genera un turno
-solo, `scheduleSize(n)` ne dà le dimensioni senza generarlo.
+solo, `scheduleSize(n)` ne dà le dimensioni senza generarlo. `playerSchedule(players, seat)` dà le partite di un
+giocatore in ordine di turno e, con una rosa dispari, il turno in cui riposa.
 
 Implementa il classico round-robin di Berger:
 
@@ -103,3 +104,5 @@ Ritorna `null` se valida, altrimenti il messaggio d'errore in italiano.
 `rebuildLiveRounds(players, matches)`:
 
 Genera lo "scheletro" via `generateRounds(players)` e poi sovrascrive ogni match che ha dati con la versione registrata (con score e winner) presa da una mappa `id → match`. In memoria `matches` contiene solo le partite con punteggi o servizio: le altre vengono dal calendario.
+
+La usa il salvataggio, che fino a 12 giocatori scrive tutte le partite. La pagina invece genera un turno per volta con `generateRound`, solo se è aperto, e fa lì lo stesso abbinamento per id.
