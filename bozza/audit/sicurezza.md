@@ -1,116 +1,98 @@
-# Audit sicurezza (non verificato)
+# Audit sicurezza (verificato il 2026-12-23)
 
-## Risposte
+Verifica rieseguita sul codice e sulle dipendenze attuali dopo la F3 (`nitro@3.0.261211-rc`, `h3@2.1.2`, `srvx@1.0.11`, `@tanstack/react-start@1.170.1`, `@tanstack/react-router@1.171.0`, `npm audit` = 0 vulnerabilità).
 
-COME HO PROVATO
-La build di novembre in .output usa le stesse versioni installate oggi (nitro 3.0.261103-rc, h3 2.0.8, react-start 1.169.7, start-server-core 1.169.45, router-core 1.171.39). L'ho copiata nello scratchpad, ho tolto solo la chiamata serve() e ho interrogato in memoria il fetch di Nitro, senza aprire porte. NON ho provato nulla in un browser, con una build nuova o sulla produzione Vercel. Script: [percorso locale] ricetta.mjs e vercel-config.mjs nella stessa cartella. Il repository è rimasto pulito.
-Nessun rilievo nuovo: non ho trovato difetti con un guasto reale per chi usa l'app. Le trappole qui sotto riguardano le modifiche da fare, non il codice attuale.
+**Esito sintetico**:
+- Confermato **nessun difetto di sicurezza nuovo** sul codice e sulle versioni attuali.
+- La ricetta `routeRules` per gli header statici e la CSP (assegnata alla F5) resta **invariata e valida** anche con Nitro `3.0.261211-rc` e H3 `2.1.2`, sia per `node-server` sia per `vercel`.
+- Confermata la nota fuori area su `og:image` e `twitter:image` relativi in `src/routes/__root.tsx:40,42` (rilievo [bassa] promosso alla F4b).
 
-a) CHE COSA ESPONE IL SERVER
+---
 
-- Rotte: i file pubblici da un elenco chiuso (.output/server/index.mjs:91-190), poi una sola rotta /** che fa l'SSR (index.mjs:310-327).
-- Metodi: POST, PUT, DELETE e OPTIONS su / rispondono 200 con l'HTML completo, come GET. HEAD risponde senza corpo. Su Vercel dovrebbe valere lo stesso, perché la rotta finale "/(.*)" -> "/__server" non filtra i metodi. Non c'è stato da modificare, quindi nessun danno.
-- Server function: /_serverFn/* esiste anche se non ne usiamo (l'elenco è vuoto: manifest = {}).
-  - Senza Origin o cross-site: 403 Forbidden.
-  - Con Sec-Fetch-Site: same-origin: 500 con il solo messaggio, per esempio "Server function info not found for abc". Con "constructor" o "**proto**": "serverFnInfo.importer is not a function". Niente stack né percorsi, e nessun inquinamento del prototipo (l'errore scatta prima dell'assegnazione).
-- Errori SSR: ho fatto lanciare a SetupPage un errore con un percorso nel messaggio. Risposta 200 HTML, messaggio e percorso assenti dal corpo, visibili solo nel log del server.
-- Accept: application/json -> 406. Percento malformato -> 400 JSON. Asset inesistente -> 404 JSON con no-store.
-- Sourcemap: nessun file .map, nessun sourceMappingURL, la richiesta di un .map dà 404.
-- Solo in locale: senza HOST il server Node non fissa un'interfaccia (index.mjs:506), quindi è raggiungibile dalla rete locale.
+## Come è stato verificato (2026-12-23)
 
-b) DOVE METTERE GLI HEADER STATICI
-In routeRules, dentro il plugin nitro() di vite.config.ts:85 (tipo: NitroPluginConfig extends NitroConfig, nitro/dist/vite.d.mts):
+1. Copia isolata di `.output/` (prodotta dalla build F3 con Nitro `3.0.261211-rc` + H3 `2.1.2` + srvx `1.0.11`) nella cartella temporanea di lavoro, rimuovendo `serve(...)` e interrogando in memoria `nitroApp.fetch(...)` senza aprire porte.
+2. Ispezione diretta del bundle `.output/server/index.mjs`, del preset Vercel in `node_modules/nitro/dist/_presets.mjs` (`generateBuildConfig`), dei tipi `node_modules/nitro/dist/vite.d.mts`, e di `.vercel/output/config.json` generato in F3.
+3. Ricerca statica su `src/` per sink XSS/esecuzione dinamica e controllo dell'assenza di sourcemap e percorsi locali in `.output/`.
 
+---
+
+## a) Che cosa espone il server (Nitro `3.0.261211-rc` / H3 `2.1.2`)
+
+Tutte le prove in-memory confermano il comportamento atteso senza regressioni rispetto alla verifica precedente:
+
+- **Rotte e metodi**:
+  - `GET /` → `200` (`text/html; charset=utf-8`, 3 script inline, 8 attributi `style=`, unico header di risposta `content-type` — confermato difetto 8 in F5).
+  - `GET /tournament` → `200` (`text/html; charset=utf-8`).
+  - `POST`, `PUT`, `DELETE`, `OPTIONS` su `/` → `200` HTML; `HEAD /` → `200` corpo vuoto. Nessuno stato lato server mutabile.
+  - `GET /sw.js` → `200` (`text/javascript; charset=utf-8`, 27.064 byte); `GET /manifest.webmanifest` → `200` (`application/manifest+json`).
+- **Server function (`/_serverFn/*`)**:
+  - `POST /_serverFn/abc` senza `Origin` o con `Sec-Fetch-Site: cross-site` → **`403 Forbidden`** (protezione CSRF predefinita attiva).
+  - `POST /_serverFn/abc` con `Sec-Fetch-Site: same-origin` → **`500`** JSON con solo messaggio `"Server function info not found for abc"` (nessuno stack trace né percorso locale nella risposta).
+  - `POST /_serverFn/__proto__` con `Sec-Fetch-Site: same-origin` → **`500`** JSON con `"serverFnInfo.importer is not a function"` (nessun prototype pollution).
+- **Redirect, path traversal, errori e content negotiation**:
+  - `GET //evil.example/x` → **`308`** verso `http://localhost:3000/evil.example/x` (nessun open redirect).
+  - `GET /%c0%af` → **`400`** JSON (`{"error": true, "status": 400, "message": "Bad Request"}`).
+  - `GET /..%2f..%2fserver/index.mjs` → **`404`** HTML (file pubblici da elenco chiuso `public_assets_data_default` in `.output/server/index.mjs:71-169`).
+  - `GET /assets/nonexistent.js` e `GET /assets/index.js.map` → **`404`** JSON con `cache-control: no-store`.
+  - `GET /assets/styles-DSIl7t7l.css` → **`200`** con `cache-control: public, max-age=31536000, immutable`.
+  - `GET /` con `Accept: application/json` → **`406`** JSON (`{"error":"Only HTML requests are supported here"}`).
+- **Riflessione, sourcemap e leak di percorsi**:
+  - `GET /?q=</script><img+onerror=alert(1)>`: nessuna riflessione nell'HTML (`false`), nessun percorso `/Volumes/` nell'HTML (`false`).
+  - `0` file `.map` in `.output/`; nessun `sourceMappingURL` né `/Volumes/` nei 7 asset client.
+- **Sorgenti `src/`** (dopo F1/F2/F3): nessuna occorrenza di `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, `eval(`, `new Function`, `window.open`, `postMessage`. Il listener `message` in `src/sw.ts:62-66` accetta solo `SKIP_WAITING`.
+
+---
+
+## b) Verifica ricetta `routeRules` per F5 con Nitro `3.0.261211-rc`
+
+La ricetta proposta nella relazione iniziale resta **valida senza modifiche** su Nitro `3.0.261211-rc` e H3 `2.1.2`:
+
+```ts
 nitro({
-routeRules: {
-"/**": {
-headers: {
-"x-content-type-options": "nosniff",
-"referrer-policy": "strict-origin-when-cross-origin",
-"permissions-policy": "camera=(), microphone=(), geolocation=()",
-"x-frame-options": "DENY",
-"cross-origin-opener-policy": "same-origin",
-},
-},
-},
+  routeRules: {
+    "/**": {
+      headers: {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()",
+        "x-frame-options": "DENY",
+        "cross-origin-opener-policy": "same-origin",
+      },
+    },
+  },
 })
+```
 
-- Preset node-server: valgono anche per i file statici, perché il middleware delle regole gira prima di quello statico (index.mjs:418-420). Provato con regole compilate dal vero h3/rules/compiler: presenti su /, /sw.js, /manifest.webmanifest, /assets/*.js, 404 e 308. Unica eccezione: il 400 su percento malformato esce senza.
-- La regola cache-control di /assets/** che Nitro aggiunge da sé si fonde e resta intatta (provato).
-- Preset vercel: ho eseguito la vera generateBuildConfig (nitro/dist/_presets.mjs:1884) con alcuni helper sostituiti. In config.json la regola diventa la prima rotta, {"src":"^(?:\\/(?<_0>(?:[\\s\\S]_[^/])?\\/_?))??\\/?$","headers":{...},"continue":true}, prima di {"handle":"filesystem"}: copre asset e funzione. Anche il runtime Nitro nella funzione applica le stesse regole; secondo la documentazione Vercel gli header della funzione prevalgono su quelli di rotta, quindi non mi aspetto doppioni (https://vercel.com/docs/caching/cdn-cache).
-- "headers" di vercel.json: valgono anche con la Build Output API. Nella CLI Vercel 50.3.3, packages/cli/src/commands/build/index.ts, righe 542 e 955-1024, le rotte di vercel.json e quelle del config.json esistente passano insieme da mergeRoutes. Però non coprono node-server, quindi routeRules è la scelta giusta.
-- Da controllare dopo la build: header su /, /sw.js e un file di /assets con il server Node; poi NITRO_PRESET=vercel e la prima rotta di .vercel/output/config.json.
+- **Tipi Vite (`node_modules/nitro/dist/vite.d.mts`)**: `nitro(pluginConfig?: NitroPluginConfig)` dove `NitroPluginConfig extends NitroConfig` accetta ancora `routeRules`.
+- **Preset `node-server` (`.output/server/index.mjs:526-535`)**: in H3 `2.1.2`, `createH3App` registra `h3App["~middleware"].push(createRouteRulesMiddleware())` (riga 531) **prima** di `globalMiddleware` (riga 532, che contiene `static_default`, riga 442). Gli header in `routeRules["/**"]` continuano quindi a coprire sia le pagine SSR sia tutti i file statici (`/sw.js`, `/manifest.webmanifest`, `/assets/*`), fondendosi con la regola automatica `/assets/**` (`cache-control: public, max-age=31536000, immutable`, righe 393-402).
+- **Preset `vercel` (`node_modules/nitro/dist/_presets.mjs`, `generateBuildConfig`)**: continua a generare in cima a `config.routes` le rotte con `headers` e `continue: true`, prima di `{"handle": "filesystem"}` (confermato anche da `.vercel/output/config.json` prodotto in F3, che apre con la rotta automatica `/assets/**` `continue: true` prima di `filesystem`).
+- **Avvertenze confermate per F5**:
+  - La CSP statica in `routeRules` (`default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`) resta la scelta consigliata rispetto a `src/start.ts` + nonce (da applicare solo con `command === "build"` per non interferire con `vite dev`).
+  - Se mai si usasse `src/start.ts`, non duplicare la CSP in `routeRules` e reintrodurre esplicitamente `createCsrfMiddleware`.
+  - In F5 verificare gli header reali su `/`, `/sw.js`, un file in `/assets/`, e la prima rotta di `.vercel/output/config.json`, più console senza violazioni CSP e reload offline.
 
-c) CSP SENZA 'unsafe-inline' PER GLI SCRIPT
-Verdetto: lato server è fattibile e l'ho provato; il comportamento nel browser e offline NON è provato. Per questa app il beneficio è piccolo: io metterei prima la CSP statica in fondo a questa sezione.
+---
 
-Script in /: ripristino dello scroll (613 caratteri, fisso), avvio e stato dell'idratazione (828, variabile), barriera (56, fisso), più l'entry esterna. Gli hash non bastano: lo script di idratazione contiene un timestamp (u:1797888281927) e cambia a ogni richiesta.
+## Rilievo fuori area verificato (assegnato alla F4b)
 
-Ricetta provata con createStart, createMiddleware e createCsrfMiddleware veri: 4 script su 4 con lo stesso nonce dell'header.
+### 1. [bassa] `og:image` e `twitter:image` usano percorsi relativi
 
-// src/start.ts
-import { createCsrfMiddleware, createMiddleware, createStart } from "@tanstack/react-start";
-const csrf = createCsrfMiddleware({ filter: (ctx) => ctx.handlerType === "serverFn" });
-const csp = createMiddleware().server(async ({ next }) => {
-const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
-const result = await next({ context: { nonce } });
-result.response.headers.set("Content-Security-Policy", `default-src 'self'; script-src 'self' 'nonce-${nonce}'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);
-return result;
-});
-export const startInstance = createStart(() => ({ requestMiddleware: [csrf, csp] }));
+- **File**: `src/routes/__root.tsx:40,42`
+- **Prova**:
+  - Riga 40: `{ property: "og:image", content: "/icon-512.png" }`
+  - Riga 42: `{ name: "twitter:image", content: "/icon-512.png" }`
+  Molti crawler social (WhatsApp, Telegram, Facebook Open Graph, X/Twitter, Slack) richiedono URL assoluti `https://...` e scartano i percorsi relativi, mostrando anteprime senza immagine quando si condivide il link.
+- **Correzione proposta (F4b)**: usare l'URL assoluto di produzione `https://roundrobinarena.vercel.app/icon-512.png` (dominio documentato in `README.md:7` e `docs/piano-migrazione-vercel.md:226`), tramite una costante `SITE_URL` in `src/routes/__root.tsx`.
 
-// src/router.tsx, dentro createRouter
-ssr: { nonce: getGlobalStartContext()?.nonce } // import da "@tanstack/react-start"
-
-Nel test ho letto direttamente lo stesso contesto (contextAfterGlobalMiddlewares) invece di chiamare getGlobalStartContext, che viene compilata dal plugin; sul client restituisce undefined.
-
-- Script senza nonce: nessuno. Lo mettono hydrationScripts.ts:99,119,128,453, bodyScripts.ts:26,36 e ScriptOnce.tsx:15; renderRouterToStream.tsx:45 e :95 lo passano a React.
-- Client: hydrate() rilegge il nonce da <meta property="csp-nonce"> (router-core/src/load-client.ts:2225-2230).
-
-Trappole:
-
-1. PROVATA. Se la CSP sta anche in routeRules "/**", la regola vince e quella col nonce sparisce: l'header è diventato solo "frame-ancestors 'none'". La CSP va in un posto solo.
-2. PROVATA. Appena esiste src/start.ts, TanStack non aggiunge più il CSRF predefinito (createStartHandler.ts:702-708). Un POST cross-site a /_serverFn/abc dà 403 oggi, 500 con start.ts senza csrf (il controllo è saltato), di nuovo 403 riaggiungendolo.
-3. Ragionata. Uno script inline aggiunto in futuro alle rotte verrebbe eseguito due volte: Asset.tsx:196-208 confronta getAttribute("nonce"), che il browser svuota quando c'è una CSP.
-4. Ragionata. Il Service Worker salva la Response intera (sw.ts:29-32 e 70-84), quindi header e HTML restano coerenti offline, ma il nonce viene riusato finché una navigazione online non rinnova la copia.
-
-Direttive minime:
-
-- style-src con 'unsafe-inline' è necessario: l'HTML SSR di / ha 8 attributi style="".
-- default-src 'self' copre già font, immagini, manifest, worker e connect: nel CSS e JS costruiti non ci sono url(), data:, blob: né risorse da altri host.
-- connect-src 'self' conta anche per i fetch del Service Worker, se la CSP finisce su /sw.js.
-- form-action 'none' va bene: in src non ci sono <form>.
-
-Alternativa che consiglio, statica e senza src/start.ts, da aggiungere agli header di routeRules:
-"content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-Non ferma uno script inline iniettato, ma blocca script e invii di dati verso altri host e l'incorporamento in iframe. Non l'ho provata nel dev server: per non toccarlo, aggiungerla solo con command === "build" in defineConfig. Prima del rilascio serve la prova nel browser con la build di produzione: console senza violazioni e reload offline di / e /tournament.
-
-d) RISCHIO REALE
-
-- XSS: basso, oggi non vedo un punto di iniezione. In src non ci sono dangerouslySetInnerHTML, innerHTML, eval o window.open; i nomi passano da React come testo; l'unico parametro letto dall'URL è sw, confrontato con "off". Un payload </script><img onerror> in percorso e query non compare nell'HTML. Va rivalutato se si aggiunge un import o una condivisione di tornei. Una CSP, anche col nonce, non ferma un pacchetto npm compromesso: finisce nel bundle 'self'.
-- Clickjacking: basso. Un iframe su un altro sito riceve un localStorage separato in Chrome dalla 115 e Firefox dalla 103, con protezioni simili in Safari, quindi vede un torneo vuoto (https://developer.chrome.com/docs/privacy-security/storage-partitioning, https://developer.mozilla.org/en-US/docs/Web/Privacy/Guides/State_Partitioning). Restano i browser vecchi e le pagine dello stesso sito.
-- Effetto concreto dell'incorporamento: in un iframe pwa-register.ts:48 toglie il Service Worker. Dove lo storage non è separato, una pagina esterna potrebbe far perdere l'offline fino alla visita successiva. X-Frame-Options: DENY lo chiude.
-- Lo stesso effetto si ottiene con un link a /?sw=off, ma è un interruttore voluto e documentato (docs/piano-migrazione-vercel.md:110).
-  Conclusione: gli header statici sono igiene a basso costo, non un'urgenza.
-
-FUORI AREA, NON VERIFICATO
-og:image e twitter:image sono percorsi relativi (src/routes/__root.tsx:40 e 42). Molti crawler vogliono URL assoluti: l'anteprima di un link condiviso può uscire senza immagine.
+---
 
 ## Controllato e a posto
 
-- Nessuno stack trace né percorso locale nelle risposte: provati crash SSR, errori delle server function, 400, 404, 406 e 500
-- Nessuna sourcemap pubblica: zero file .map in .output, nessun sourceMappingURL, richiesta di un .map -> 404
-- I percorsi assoluti del Mac stanno solo nel bundle server (_tanstack-start-manifest): non compaiono nell'HTML né nei file client
-- Nessun open redirect: //evil.example/x e /\evil.example danno 308 verso la stessa origine
-- Nessun path traversal: i file statici vengono da un elenco chiuso; /..%2f..%2fserver/index.mjs -> 404
-- Nessuna riflessione dell'URL nell'HTML: payload con </script> e onerror in percorso e query assente dal corpo
-- Nessun punto pericoloso in src: niente dangerouslySetInnerHTML, innerHTML, eval, new Function, window.open o postMessage
-- Il listener message di sw.ts accetta solo SKIP_WAITING
-- CSRF predefinito attivo su /_serverFn/*: 403 senza origine o cross-site; nessuna server function registrata
-- DefaultErrorComponent: il blocco che mostra il messaggio d'errore in DEV è eliminato dalla build di produzione
-- Asset con hash serviti come immutable, asset mancanti con no-store: un 404 non resta in cache
-- Nessuna risorsa da host esterni nei bundle client: solo namespace W3C e link di documentazione nelle stringhe
-- Le API del browser usate (serviceWorker, onLine) non sono toccate dalla Permissions-Policy proposta
-- package-lock.json: tutti i resolved puntano a registry.npmjs.org; l'unico script di installazione è fsevents (solo macOS)
-- I 6 pacchetti senza integrity sono inclusi nel tarball di @tailwindcss/oxide-wasm32-wasi (inBundle)
-- .output e .vercel sono in .gitignore e non tracciati
+- `npm audit`: 0 vulnerabilità (chiuso in F3); `npm ls`: 0 errori.
+- Nessuno stack trace né percorso locale nelle risposte HTTP (provati 400, 403, 404, 406, 500).
+- Nessuna sourcemap pubblica (`0` file `.map`, nessun `sourceMappingURL`).
+- Nessun open redirect, path traversal o riflessione XSS da query/path.
+- Nessun sink DOM/JS pericoloso in `src/`.
+- CSRF predefinito attivo su `/_serverFn/*` (nessuna server function esposta).
+- `.output` e `.vercel` in `.gitignore` e non tracciati.

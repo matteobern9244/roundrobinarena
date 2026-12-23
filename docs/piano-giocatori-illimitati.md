@@ -19,7 +19,7 @@ Audit e controllo delle vulnerabilità, migliorie, nessun limite al numero di gi
 | F1   | Logica, salvataggio e rosa: portare in `src/` le bozze di `lib`, hook, editor, incolla elenco, tab Giocatori; adattare setup e pagina torneo; via il limite, minimo 2 | ✅ 2026-12-22, vedi «F1 — Prove» |
 | F2   | Turni richiudibili, filtro per giocatore e prestazioni con 12, 40, 100 e 200 giocatori                                                                                | ✅ 2026-12-23, vedi «F2 — Prove» |
 | F3   | Dipendenze: chiudere i 6 avvisi di `npm audit`, Nitro 3.0.261211-rc, il resto all'ultima versione compatibile                                                         | ✅ 2026-12-23, vedi «F3 — Prove» |
-| F4a  | Audit: verificare le relazioni in `bozza/audit/` (`sicurezza`, `molti-giocatori`) e completare le aree mancanti (`pwa-offline`, `interfaccia`), senza toccare codice  | ⏳ sicurezza, molti-giocatori    |
+| F4a  | Audit: verificare le relazioni in `bozza/audit/` (`sicurezza`, `molti-giocatori`) e completare le aree mancanti (`pwa-offline`, `interfaccia`), senza toccare codice  | ✅ 2026-12-23, vedi «F4a — Prove ed esito audit» |
 | F4b  | Correzioni dei rilievi confermati dalla F4a e dei punti UI/testi già raccolti, con verifica nel browser                                                               | ⬜                               |
 | F5   | PWA (avviso di aggiornamento, offline) e header di sicurezza                                                                                                          | ⬜                               |
 
@@ -311,14 +311,57 @@ Punti già raccolti (da confermare in F4a e correggere in F4b):
 - `renamePlayers` con nomi identici restituisce uno stato nuovo, contro quanto dice il commento sopra le modifiche al
   torneo; oggi l'interfaccia non ci arriva.
 
+## F4a — Prove ed esito audit (2026-12-23)
+
+Verifica completa senza modifiche al codice applicativo (`src/`, `public/`, `package.json`, `vite.config.ts`, `tsconfig.json` intatti). Relazioni verificate salvate in `bozza/audit/`.
+
+- **`molti-giocatori`** (`bozza/audit/molti-giocatori.md`): confermati **chiusi** dopo F1/F2 i rilievi 1, 3, 4, 5, 6 e 7 con riscontro puntuale su file e righe attuali. Confermato **aperto** il solo rilievo 2 (contrasto nel tema chiaro): tutti e 12 i `PLAYER_COLORS` sono sotto 4,5:1 (1,02–2,86 su `--surface-2`, 1,25–3,51 su `--card`) e anche i colori generati oltre 12 (`oklch(0.8 0.16 hue)`) scendono fino a 1,39/1,70. La correzione `color-mix` al 55% (`player-ink`) porta tutti i colori sopra 4,5:1 (minimo 4,72 su `--surface-2`, 5,80 su `--card`; 5,93/7,28 oltre 12).
+- **`sicurezza`** (`bozza/audit/sicurezza.md`): rieseguite le probe in-memory su copia isolata di `.output/server/index.mjs` (Nitro `3.0.261211-rc`, H3 `2.1.2`, srvx `1.0.11`). Confermato **nessun difetto nuovo** (CSRF 403 su `/_serverFn/*`, nessun stack/path leak, nessun open redirect/path traversal/XSS, 0 `.map`, `npm audit` a 0). Ricetta `routeRules` confermata invariata e valida sia per `node-server` (`createRouteRulesMiddleware` prima di `globalMiddleware`) sia per `vercel` (`generateBuildConfig` prima di `filesystem`). Confermata e promossa a F4b la nota su `og:image`/`twitter:image` relativi (`src/routes/__root.tsx:40,42`).
+- **`pwa-offline`** (`bozza/audit/pwa-offline.md`): verificati `src/sw.ts`, `src/pwa-register.ts`, `OfflineBadge.tsx`, `UpdatePrompt.tsx`, `vite.config.ts`, `public/manifest.webmanifest` e i file generati `.output/public/sw.js` e `virtual_pwa-register-*.js` (13 voci precache confermate su entrambi i preset). Separati 4 rilievi per F4b (`OfflineBadge` contrasto e sovrapposizione header, commento Cloudflare in `sw.ts:14`, commento preview in `pwa-register.ts:10-11`, `"id": "/"` in `manifest.webmanifest`) da 4 punti per F5 — tra cui l'**interazione critica scoperta**: con `registerType: "prompt"`, `precacheShellHtml` in `install` (`sw.ts:38-41`) sovrascriverebbe `html-pages-v3` con HTML nuovo mentre il vecchio SW è ancora attivo.
+- **`interfaccia`** (`bozza/audit/interfaccia.md`): verificati tutti i componenti e `src/styles.css` sul codice e nel browser integrato sulla build di produzione (`http://localhost:3000`) a **360×844**, **390×844** e **430×932** nei due temi (0 errori in console). Confermati tutti i punti già raccolti nel piano (nomi troncati a `18,5 px` / `G...` a 360 px e `33,5 px` / `Gio...` a 390 px; 3ª tab che esce di `+49 px` a 360 px e `+19 px` a 390 px; `TURNO 10` su 2 righe `57 px` con `✓ Completato` a 360 px; `.saved-toast` che copre `16 px` verticali dell'ultimo `.score-input` con `.jump-button` visibile; `animate-fade-in` assente nel CSS compilato; `DefaultErrorComponent` in inglese; `renamePlayers` che non restituisce `state` su nomi identici) più nuovi rilievi concreti: token neon/primary/footer sotto 4,5:1 nel tema chiaro, `maximum-scale=1, user-scalable=no` nel viewport, 404/errore sempre in tema scuro (`useTheme` montato solo in `ThemeToggle`), ruoli ARIA mancanti su tab/progressbar, `prefers-reduced-motion` su `champion-pulse`/`toast-in` e rifiniture a11y minori.
+- **Limiti dichiarati**: `page.evaluate`/`getComputedStyle` non disponibili nella sandbox del browser integrato (contrasti calcolati matematicamente e verificati visivamente, `animate-fade-in` verificata sul CSS compilato); `DefaultErrorComponent` e `OfflineBadge` verificati sul codice (non forzati crash né disconnessione live); Safari/iOS non provati (niente simulatore).
+
+## F4b — Correzioni: decisioni
+
+Scelte di Matteo (2026-12-23):
+
+1. **Riga partita (`MatchRow`) sotto 640 px**: layout compatto a **2 righe** (sopra i due nomi con pallino e coppa a tutta larghezza, sotto punteggi e pulsanti palla ai lati); da `640px` in su resta la singola riga attuale.
+2. **Contrasto nel tema chiaro**: scurire sia i colori giocatore (`player-ink` al 55%) sia i token neon (`--neon-cyan`, `--neon-lime`, `--neon-gold`) e `--primary` per arrivare `>= 4,5:1`, lasciando intatto il tema scuro.
+3. **Ambito F4b**: includere **tutti** i rilievi confermati emersi dall'audit F4a (alta, media e bassa gravità) insieme ai punti già raccolti.
+
+Elenco ordinato dei rilievi confermati da correggere in F4b (dettagli e prove in `bozza/audit/*.md`):
+
+1. **[alta] Contrasto colori giocatore in tema chiaro** (`src/styles.css`, `MatchRow.tsx:86,119`, `RoundSection.tsx:110`, `TournamentPage.tsx:254,287,346,365`): `--ink-keep: 55%` (`:root`) / `100%` (`.dark`), `@utility player-ink`, applicata ai 7 punti di testo.
+2. **[alta] Contrasto token neon, `--primary` e footer in tema chiaro** (`src/styles.css:72,91-96`, `SetupPage.tsx:88`): scurire in `:root` `--neon-cyan`, `--neon-lime`, `--neon-gold` e `--primary` (`>= 4,5:1`, tema scuro invariato); rimuovere `/60` dal footer di `SetupPage.tsx:88`.
+3. **[alta] Layout `MatchRow` su mobile stretto** (`MatchRow.tsx:21-48`, `src/styles.css`): 2 righe sotto `640px`, 1 riga da `640px` in su.
+4. **[alta] Barra tab su 360 e 390 px** (`TournamentPage.tsx:206-219`, `src/styles.css:249-277`): 3 tab distribuite equamente sotto `640px` con padding/letter-spacing compatti e `min-height: 44px`, così rientrano intere già a 360 px.
+5. **[media] Meta viewport, `color-scheme` e `og:image`/`twitter:image`** (`src/routes/__root.tsx:12-13,22,40,42`): rimuovere `maximum-scale=1, user-scalable=no`; impostare `color-scheme` a `"light dark"`; portare `og:image` e `twitter:image` a URL assoluto `https://roundrobinarena.vercel.app/icon-512.png`.
+6. **[media] Sovrapposizione «✓ Salvato» sull'ultima riga con `.jump-button` visibile** (`src/styles.css:395-397`): aumentare `.jump-room` `padding-bottom` a `calc(var(--jump-strip) + 48px)`.
+7. **[media] Intestazione turni richiudibili a 360 px dal turno 10** (`src/styles.css:289-338`): compattare padding, gap e `letter-spacing` su mobile stretto così `TURNO 99` + `99/99 completate` + `✓ Completato` + chevron resta su 1 riga a 360 px.
+8. **[media] Tema chiaro applicato anche su 404 ed errore** (`src/hooks/useTheme.ts`, `src/components/RootLayout.tsx`): store condiviso (`useSyncExternalStore`) sincronizzato da `RootComponent` così `NotFoundComponent` e `DefaultErrorComponent` rispettano `pp-theme` e `prefers-color-scheme`.
+9. **[media] `OfflineBadge`: contrasto e posizionamento** (`src/components/OfflineBadge.tsx:26-36`): beneficia di `--neon-gold` scurito; alzare `z-[60]` e posizionare senza coprire il titolo/logo su `/` e `/tournament` (es. accanto a `ThemeToggle`).
+10. **[media] Testi italiani in `DefaultErrorComponent` e touch target 44 px su 404/errore** (`src/components/DefaultErrorComponent.tsx`, `src/components/NotFoundComponent.tsx`): tradurre i 4 testi inglesi e portare i pulsanti/link a `min-h-11`.
+11. **[media] Semantica ARIA su tab e barra di progresso** (`src/components/tournament/TournamentPage.tsx:194-219`, `src/styles.css`): `role="tablist"`/`tab`/`tabpanel` con `aria-selected`, `aria-controls` e `:focus-visible`; `role="progressbar"` con `aria-valuenow`/`min`/`max`.
+12. **[bassa] Animazione `animate-fade-in` e `prefers-reduced-motion`** (`src/styles.css`, `MatchRow.tsx:79`): definire `@keyframes fade-in` / `.animate-fade-in` (200 ms) e disattivare `animate-fade-in`, `champion-pulse` e `toast-in` sotto `@media (prefers-reduced-motion: reduce)`.
+13. **[bassa] `renamePlayers` idempotente su nomi identici** (`src/lib/tournament.ts:276-288`, `src/lib/tournament.test.ts`): restituire `state` invariato se tutti i nomi coincidono, con test unitario.
+14. **[bassa] Commenti, `manifest.webmanifest` e rifiniture a11y/testi** (`src/sw.ts:14`, `src/pwa-register.ts:10-11`, `public/manifest.webmanifest`, `PlayersEditor.tsx:87-90,117,129`, `PasteNames.tsx:66`, `MatchRow.tsx:23,46,79`, `RoundSection.tsx:107`, `TournamentPage.tsx:286,365`): aggiornare commenti Cloudflare/preview; aggiungere `"id": "/"` al manifest; `"{winRate}% vittorie"`; `role="img"` sulla pallina al servizio; `aria-hidden="true"` sui `.player-dot`; `role="alert"` e `aria-invalid` in `PlayersEditor`, `<p role="status">` reso solo quando `outcome` è valorizzato; touch target adeguati su «Annulla» e `✕`.
+
+Prove richieste in F4b:
+- **Cancelli obbligatori**: `npm run lint` (0 errori, 0 avvisi), `npm run typecheck`, `npm test` (inclusi nuovi test su `renamePlayers` e `useTheme`/store se estratto), `npm run build` e `NITRO_PRESET=vercel npm run build`.
+- **Gate PWA** (perché si toccano `src/sw.ts`, `src/routes/__root.tsx`, `public/manifest.webmanifest`): verificare `sw.js` con precache completo in `.output/public/` e `.vercel/output/static/`, `/sw.js` HTTP 200 e reload offline di `/` e `/tournament` a server spento.
+- **Browser integrato sulla build di produzione** a **360, 390 e 430 px** nei due temi (scuro e chiaro), con 12 e 20+ giocatori: leggibilità colori giocatore e token neon in tema chiaro, `MatchRow` a 2 righe sotto 640 px e 1 riga da 640 px+, 3 tab tutte visibili a 360 px, `TURNO 10` con `✓ Completato` su 1 riga a 360 px, `.saved-toast` senza sovrapposizione sull'ultima riga con `.jump-button`, pagina `/rotta-inesistente` in tema chiaro, zero overflow orizzontale e 0 errori in console.
+
 ## F5 — PWA e header: punti da verificare
 
 - I documenti promettono l'avviso con pulsante «Aggiorna»: `registerType: "prompt"` e niente
-  `skipWaiting()` in `install`. Rischio: mentre il nuovo Service Worker aspetta, `NetworkFirst` può mettere in
-  cache HTML nuovo con il precache vecchio e rompere l'offline. Provare con due build consecutive e con il
-  passaggio dal Service Worker oggi in produzione.
+  `skipWaiting()` in `install`. Rischio confermato e precisato in F4a: oltre a `NetworkFirst`, anche
+  `precacheShellHtml` in `install` (`src/sw.ts:38-41`) sovrascriverebbe la cache condivisa `html-pages-v3`
+  con HTML nuovo mentre il vecchio Service Worker (col precache vecchio) è ancora attivo. Spostare il prefetch
+  in `activate` (o versionare la cache HTML) e provare con due build consecutive e con il passaggio dal Service
+  Worker oggi in produzione.
 - L'avviso «Nuova versione» sta in basso, nello stesso punto del pulsante «Vai al turno in corso» e di «Salvato»: quando
-  comincerà a comparire vanno impilati.
+  comincerà a comparire vanno impilati. In `UpdatePrompt.tsx`, portare anche «Aggiorna» a touch target `44px` (`min-h-11`)
+  e valutare un pulsante per chiudere/rimandare l'avviso durante una partita.
 - Nella cache degli asset caricati (`assets-v3`) restano i file della versione precedente fino alla scadenza; il precache
   invece si pulisce.
 - Header (`nosniff`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors`) in un punto valido sia in
