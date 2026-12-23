@@ -1,7 +1,6 @@
 # Piano — Giocatori senza limite, correzioni e audit
 
-Stato al 2026-12-23. Branch di lavoro: `wip-giocatori-illimitati`, partito da `develop`. F1, F2, F3, F4a e F4b sono chiuse; ciò che
-resta in `bozza/` è materiale delle fasi successive, da cancellare prima di unire a `develop`.
+Stato al 2026-12-23. Branch di lavoro: `wip-giocatori-illimitati`, partito da `develop`. F1, F2, F3, F4a, F4b e F5 sono chiuse; resta solo la chiusura finale del branch (cancellazione di `bozza/` e controllo documenti) prima di unire a `develop`.
 
 ## Richiesta e decisioni di Matteo (2026-12-21)
 
@@ -21,11 +20,11 @@ Audit e controllo delle vulnerabilità, migliorie, nessun limite al numero di gi
 | F3   | Dipendenze: chiudere i 6 avvisi di `npm audit`, Nitro 3.0.261211-rc, il resto all'ultima versione compatibile                                                         | ✅ 2026-12-23, vedi «F3 — Prove» |
 | F4a  | Audit: verificare le relazioni in `bozza/audit/` (`sicurezza`, `molti-giocatori`) e completare le aree mancanti (`pwa-offline`, `interfaccia`), senza toccare codice  | ✅ 2026-12-23, vedi «F4a — Prove ed esito audit» |
 | F4b  | Correzioni dei rilievi confermati dalla F4a e dei punti UI/testi già raccolti, con verifica nel browser                                                               | ✅ 2026-12-23, vedi «F4b — Prove» |
-| F5   | PWA (avviso di aggiornamento, offline) e header di sicurezza                                                                                                          | ⬜                               |
+| F5   | PWA (avviso di aggiornamento, offline) e header di sicurezza                                                                                                          | ✅ 2026-12-23, vedi «F5 — Prove» |
 
 ## Difetti trovati
 
-Riprodotti (R) o letti nel codice e ancora da riprodurre (L). I primi sei sono **corretti nella F1**, il 9 nella **F3** e il 10 è chiuso nella **F4b** (`DefaultErrorComponent` e `src/sw.ts`); restano il 7 e l'8 (F5).
+Riprodotti (R) o letti nel codice e ancora da riprodurre (L). Tutti i 10 difetti sono chiusi: 1–6 nella **F1**, il 9 nella **F3**, il 10 nella **F4b** (`DefaultErrorComponent` e `src/sw.ts`), il 7 e l'8 nella **F5**.
 
 1. **R** Rinomina a torneo in corso: gli id delle partite contengono i nomi (`tournament.ts:126`), la
    rinomina non li aggiorna. I punteggi spariscono dalla tab Partite, quelli nuovi vengono scartati e
@@ -395,6 +394,29 @@ Prove richieste in F5:
 - Cancelli obbligatori: `npm run lint` (0 errori, 0 avvisi), `npm run typecheck`, `npm test`, `NITRO_PRESET=vercel npm run build`, `npm run build`.
 - **Header HTTP reali** su `/`, `/tournament`, `/sw.js` e un file in `/assets/*` (server locale Node) + ispezione della prima rotta di `.vercel/output/config.json`; console del browser con **0 violazioni CSP** su `/` e `/tournament` (online e offline).
 - **Passaggio tra due build consecutive** (simulando il SW precedente attivo e poi una nuova build) nel browser integrato a 360/390 px: verifica che compaia `UpdatePrompt` senza reload automatico, che «Dopo»/chiusura lo nasconda, che «Aggiorna» applichi il nuovo SW e ricarichi pulito, che l'offline funzioni sia prima sia dopo «Aggiorna» senza schermo bianco, e che `UpdatePrompt`, `.jump-button` e `.saved-toast` non si sovrappongano.
+
+## F5 — Prove (2026-12-23)
+
+Chiusi i difetti 7 (`registerType: "prompt"` senza `skipWaiting()` in `install`, avviso `UpdatePrompt` con «Aggiorna» e «Dopo») e 8 (header di sicurezza + CSP statica solo in build via `nitro({ routeRules })`), risolta l'interazione critica su `html-pages-*` e aggiunta la rotazione delle cache `html-pages-<build>` e `assets-<build>` con helper puri testati (`src/lib/sw-cache.ts`, `src/lib/sw-cache.test.ts`). Rimossa la route `StaleWhileRevalidate` ridondante su manifest/icone già nel precache. Aggiornati `README.md` e `docs/architecture.md`.
+
+- **Cancelli** sull'albero finale:
+  - `npm run lint`: exit 0, **0 errori, 0 avvisi**;
+  - `npm run typecheck`: exit 0;
+  - `npm test`: exit 0, **10 file su 10, 181 test verdi su 181** (aggiunti 9 test in `src/lib/sw-cache.test.ts`);
+  - `NITRO_PRESET=vercel npm run build`: exit 0, `.vercel/output/static/sw.js` presente (`26.734` byte), precache completo di **13 voci** (`817,34 KiB`, 0 mancanti);
+  - `npm run build`: exit 0, `.output/public/sw.js` identico (`26.734` byte), precache completo di **13 voci**, `skipWaiting` presente solo nel listener `SKIP_WAITING` (nessun `install` custom), `virtual_pwa-register-*.js` compilato con ramo `waiting` attivo (`registerType: "prompt"`).
+- **Gate header di sicurezza e CSP**:
+  - `.vercel/output/config.json`: la prima rotta (`continue: true`, prima di `{"handle": "filesystem"}`) imposta tutti e 6 gli header (`x-content-type-options: nosniff`, `referrer-policy: strict-origin-when-cross-origin`, `permissions-policy: camera=(), microphone=(), geolocation=()`, `x-frame-options: DENY`, `cross-origin-opener-policy: same-origin` e `content-security-policy` statica) e si fonde con la seconda rotta `/assets/**` (`cache-control: public, max-age=31536000, immutable`).
+  - Server locale Node (`node .output/server/index.mjs`, `curl -sSI`): `GET /`, `GET /tournament`, `GET /sw.js` e `GET /assets/styles-BuQIsLJJ.css` rispondono tutti HTTP `200` con i 6 header di sicurezza completi; su `/assets/styles-BuQIsLJJ.css` è presente anche `cache-control: public, max-age=31536000, immutable`.
+- **Gate PWA con due build consecutive nel browser integrato** (Build A con `index-C1G8ML2N.js` e `data-rra-build="a"` → Build B finale con `index-O9KBtPLT.js`, torneo a **20 giocatori** `G01`–`G20`, viewport **360×844** e **390×844**, tema scuro e chiaro):
+  - **Comparsa senza reload automatico**: sostituendo il server da Build A a Build B e ricaricando `/tournament`, `UpdatePrompt` («⚡ Nuova versione disponibile» con «Dopo» e «Aggiorna») compare senza ricaricare la pagina e `html[data-rra-build]` resta `"a"`.
+  - **Impilamento a 360×844** (identico in tema chiaro e scuro, 0 overflow orizzontale): `.saved-toast` a `y = 669..702` (`33 px`), `.update-prompt` a `y = 712..774` (`62 px`, `10 px` sotto `.saved-toast`), `.jump-button` a `y = 784..828` (`44 px`, `10 px` sotto `.update-prompt`); pulsanti «Dopo» (`54,8 × 44 px`) e «Aggiorna» (`83,6 × 44 px`) leggibili in entrambi i temi.
+  - **Pulsante «Dopo»**: nasconde subito `UpdatePrompt` (resta nascosto dopo 2 s, pagina ancora su Build A).
+  - **Offline PRIMA di «Aggiorna»** (server spento, SW Build A attivo, SW Build B in `waiting`): sia `/tournament` sia `/` si aprono offline (HTTP `200` dal SW, `/` reindirizza client-side a `/tournament`) con torneo a 20 giocatori (`4/190`) intatto e `data-rra-build="a"`.
+  - **Attivazione «Aggiorna»**: riavviato il server su Build B, cliccando «Aggiorna» il nuovo SW prende il controllo e ricarica pulito su Build B (`html[data-rra-build]` assente, `UpdatePrompt` scomparso, torneo intatto); verificati anche `390×844` nei due temi (0 overflow).
+  - **Offline DOPO «Aggiorna»** (server spento definitivamente, SW Build B attivo): sia `/tournament` sia `/` si aprono offline (HTTP `200` dal SW) con Build B attiva e torneo intatto.
+  - **Console / CSP**: **0 errori JS** e **0 violazioni CSP** in tutte le prove (online e offline, prima e dopo l'aggiornamento).
+- **Non provato / limiti**: Safari e iOS (niente simulatore, per scelta).
 
 ## Prima di unire a `develop`
 

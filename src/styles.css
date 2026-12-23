@@ -843,6 +843,35 @@
     }
   }
 
+  /* Avviso "Nuova versione disponibile" — impilato sopra .jump-button quando presente */
+  .update-prompt {
+    position: fixed;
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+    transform: translateX(-50%);
+    z-index: 50;
+    width: min(
+      calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)),
+      24rem
+    );
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px 8px 14px;
+    border-radius: var(--radius-2xl);
+    border: 1px solid color-mix(in oklab, var(--neon-cyan) 60%, transparent);
+    background: color-mix(in oklab, var(--card) 96%, transparent);
+    color: var(--color-foreground);
+    box-shadow:
+      var(--glow-cyan),
+      0 12px 32px rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(8px);
+  }
+
+  body:has(.jump-button) .update-prompt {
+    bottom: calc(var(--jump-strip) + 10px);
+  }
+
   /* Toast "Salvato" — stato fluttuante in basso, fuori dal flusso */
   .saved-toast {
     position: fixed;
@@ -866,6 +895,16 @@
 
   .jump-button + .saved-toast {
     bottom: calc(var(--jump-strip) + 8px);
+  }
+
+  body:has(.update-prompt) .saved-toast {
+    bottom: calc(
+      env(safe-area-inset-bottom, 0px) + 16px + var(--update-prompt-height, 64px) + 10px
+    );
+  }
+
+  body:has(.jump-button):has(.update-prompt) .saved-toast {
+    bottom: calc(var(--jump-strip) + 10px + var(--update-prompt-height, 64px) + 10px);
   }
 
   @keyframes toast-in {

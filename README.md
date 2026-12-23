@@ -26,7 +26,7 @@ Web app per gestire un torneo di ping pong **all vs all** (round-robin) da 2 gio
 - **Azzera punteggi** (stessa rosa, stesso calendario) o **Nuovo torneo** (torna al setup), nella tab Giocatori.
 - **Persistenza automatica** in `localStorage` (`pp-tournament-v1`) con flash "Salvato"; se il salvataggio non riesce, un avviso resta visibile nell'header.
 - **Tema dual**: dark arcade (neon) + light arcade (colori vividi mantenuti). Default = sistema operativo. Toggle disponibile sia nel setup sia nell'header del torneo.
-- **PWA offline-first**: dopo il primo caricamento online l'app funziona **completamente offline** grazie a un Service Worker (Workbox via `vite-plugin-pwa`). Manifest, icone, meta `apple-mobile-web-app`, viewport con safe-area per iPhone. Badge "OFFLINE" in header e toast "Nuova versione disponibile" quando esce un aggiornamento. Il SW è attivo in produzione e nelle preview Vercel; si disattiva con `?sw=off`.
+- **PWA offline-first**: dopo il primo caricamento online l'app funziona **completamente offline** grazie a un Service Worker (Workbox via `vite-plugin-pwa`). Manifest, icone, meta `apple-mobile-web-app`, viewport con safe-area per iPhone. Badge "OFFLINE" in header e toast "Nuova versione disponibile" con pulsanti «Aggiorna» (applica e ricarica) e «Dopo» (rimanda senza interrompere una partita). Il SW è attivo in produzione (in locale si verifica con la build di produzione); si disattiva con `?sw=off`.
 - **Mobile-first**: layout pensato per 360–430px, scala fino a desktop senza modifiche.
 
 ---
@@ -87,6 +87,8 @@ src/
 │   ├── round-section.ts    # Id della sezione di un turno
 │   ├── roster-draft.ts     # Bozza della rosa: rinomina o cambio di giocatori
 │   ├── player-names.ts     # Lettura di un elenco di nomi incollato
+│   ├── theme-store.ts      # Stato condiviso del tema (system/dark/light)
+│   ├── sw-cache.ts         # Helper puri di coerenza cache per il Service Worker
 │   └── *.test.ts           # Test Vitest accanto ai file (anche MatchesView.test.tsx)
 ├── sw.ts                   # Service Worker custom (Workbox)
 ├── pwa-register.ts         # Registrazione condizionale del SW

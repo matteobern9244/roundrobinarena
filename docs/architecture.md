@@ -168,14 +168,23 @@ SW custom in `src/sw.ts` (strategia `injectManifest`), configurato in `vite.conf
 
 | Risorsa | Strategia | Cache |
 |---------|-----------|-------|
-| Asset della build (JS, CSS, icone, manifest) | precache Workbox | `workbox-precache-*` |
-| Navigazioni HTML (`/`, `/tournament`) | `NetworkFirst` (timeout 3s) + prefetch delle shell all'install | `html-pages-v3` |
-| Script / style / worker non in precache | `CacheFirst` (60 giorni) | `assets-v3` |
+| Asset della build (JS, CSS, icone, manifest) | precache Workbox (`precacheAndRoute`) | `workbox-precache-*` |
+| Navigazioni HTML (`/`, `/tournament`) | `NetworkFirst` (timeout 3 s) coerente col precache attivo + prefetch in `activate` | `html-pages-<build>` |
+| Script / style / worker non in precache | `CacheFirst` (60 giorni, ruotata a ogni nuova build) | `assets-<build>` |
 | Immagini / font | `CacheFirst` (60 giorni) | `images-fonts-v3` |
 
 - L'app è SSR: non esiste un `/index.html` statico, quindi le shell HTML delle due rotte vengono
-  scaricate e messe in cache dal SW; offline una navigazione ricade sulla shell in cache.
-- `registerType: "autoUpdate"` + prompt manuale "Nuova versione disponibile".
+  scaricate e messe in cache dal SW solo in `activate` (mai in `install`), così un SW in attesa
+  non sovrascrive l'HTML del SW ancora attivo. Durante le navigazioni online, un HTML proveniente da
+  una build più nuova (con asset assenti dal precache attivo) non viene salvato nella cache HTML
+  corrente e avvia `registration.update()`, mantenendo la pagina coerente con la build attiva fino
+  a quando l'utente clicca «Aggiorna».
+- Manifest e icone stanno già nel precache Workbox (`self.__WB_MANIFEST`), senza route runtime
+  `StaleWhileRevalidate` ridondanti. Le cache `html-pages-*` e `assets-*` delle build precedenti
+  vengono eliminate automaticamente in `activate`.
+- `registerType: "prompt"`, senza `self.skipWaiting()` in `install`: il nuovo SW resta in stato
+  `waiting` e mostra il toast «Nuova versione disponibile» («Aggiorna» invia `SKIP_WAITING` e
+  ricarica; «Dopo» rimanda senza interrompere la partita).
 - `manifest: false` → si usa `public/manifest.webmanifest`.
 
 #### Integrazione con Nitro (vincoli in `vite.config.ts`)
@@ -207,7 +216,7 @@ prima del rilascio con la build locale. Nei contesti esclusi fa `unregister()` d
 ### Componenti UI
 
 - `src/components/OfflineBadge.tsx` — badge fisso "● OFFLINE" via eventi `online`/`offline`.
-- `src/components/UpdatePrompt.tsx` — toast con bottone "Aggiorna" → `updateSW(true)` (skipWaiting + reload).
+- `src/components/UpdatePrompt.tsx` — toast con «Aggiorna» (`updateSW(true)` → `SKIP_WAITING` + reload) e «Dopo» (chiude/rimanda), impilato sopra `.jump-button` e sotto `.saved-toast`.
 
 Entrambi montati in `RootComponent` (`src/components/RootLayout.tsx`).
 
@@ -218,6 +227,22 @@ Il SW è **disabilitato** in `npm run dev`. Per verificare offline:
 1. In locale: `npm run build` e `node .output/server/index.mjs` (porta 3000).
 2. DevTools → Application → Service Workers (verifica registrazione) e Cache Storage.
 3. DevTools → Network → "Offline" (o server spento in locale), ricarica `/` e `/tournament`.
+
+
+## Header di sicurezza
+
+Configurati in `vite.config.ts` tramite `nitro({ routeRules: { "/**": { headers } } })`:
+
+- Sempre attivi: `x-content-type-options: nosniff`, `referrer-policy: strict-origin-when-cross-origin`,
+  `permissions-policy: camera=(), microphone=(), geolocation=()`, `x-frame-options: DENY`,
+  `cross-origin-opener-policy: same-origin`.
+- Solo in build (`command === "build"`, per non interferire con `vite dev`):
+  `content-security-policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`.
+
+Nel preset `node-server` i middleware di `routeRules` girano prima dei file statici; nel preset
+`vercel` Nitro genera una rotta `continue: true` prima di `{"handle": "filesystem"}` che si fonde
+con `/assets/**`. Gli header coprono quindi sia le pagine SSR (`/`, `/tournament`) sia `/sw.js` e
+gli asset statici.
 
 
 ## Build & deploy

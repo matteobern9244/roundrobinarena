@@ -51,7 +51,7 @@ const pwaPlugins = VitePWA({
   strategies: "injectManifest",
   srcDir: "src",
   filename: "sw.ts",
-  registerType: "autoUpdate",
+  registerType: "prompt",
   injectRegister: false, // registriamo a mano in src/pwa-register.ts
   manifest: false, // ne serviamo uno nostro da public/manifest.webmanifest
   devOptions: {
@@ -69,7 +69,25 @@ const pwaPlugins = VitePWA({
     : plugin,
 );
 
-export default defineConfig({
+const securityHeaders = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "camera=(), microphone=(), geolocation=()",
+  "x-frame-options": "DENY",
+  "cross-origin-opener-policy": "same-origin",
+} as const;
+
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+export default defineConfig(({ command }) => ({
   resolve: {
     // Alias `@/*` → `src/*` letto da tsconfig.json.
     tsconfigPaths: true,
@@ -82,9 +100,18 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     tanstackStart(),
-    nitro(),
+    nitro({
+      routeRules: {
+        "/**": {
+          headers:
+            command === "build"
+              ? { ...securityHeaders, "content-security-policy": contentSecurityPolicy }
+              : { ...securityHeaders },
+        },
+      },
+    }),
     viteReact(),
     captureClientOutDir,
     ...pwaPlugins,
   ],
-});
+}));
