@@ -1,48 +1,25 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+
 import { useHydrated } from "@/hooks/useHydrated";
+import {
+  browserThemeStorage,
+  createThemeStore,
+  type Theme,
+  type ThemeMode,
+  type ThemeSnapshot,
+} from "@/lib/theme-store";
 
-export type Theme = "light" | "dark";
-/** "system" = nessuna preferenza salvata, segue prefers-color-scheme. */
-export type ThemeMode = Theme | "system";
+export type { Theme, ThemeMode };
 
-const STORAGE_KEY = "pp-theme";
 const META_THEME_COLOR_LIGHT = "#fafafa";
 const META_THEME_COLOR_DARK = "#0a0a14";
 
-const isBrowser = typeof window !== "undefined";
-
-function readMode(): ThemeMode {
-  if (!isBrowser) return "system";
-  try {
-    const v = window.localStorage.getItem(STORAGE_KEY);
-    if (v === "light" || v === "dark") return v;
-  } catch {
-    /* ignore */
-  }
-  return "system";
-}
-
-const DARK_QUERY = "(prefers-color-scheme: dark)";
-
-function subscribeSystemTheme(onChange: () => void) {
-  const mql = window.matchMedia(DARK_QUERY);
-  mql.addEventListener("change", onChange);
-  return () => mql.removeEventListener("change", onChange);
-}
-
-function systemPrefersDark(): boolean {
-  return window.matchMedia(DARK_QUERY).matches;
-}
-
-function resolveTheme(mode: ThemeMode, systemDark: boolean): Theme {
-  if (mode === "light" || mode === "dark") return mode;
-  return systemDark ? "dark" : "light";
-}
+const SERVER_SNAPSHOT: ThemeSnapshot = { mode: "system", theme: "dark" };
+const themeStore = createThemeStore(browserThemeStorage);
 
 function applyTheme(theme: Theme) {
-  if (!isBrowser) return;
-  const root = document.documentElement;
-  root.classList.toggle("dark", theme === "dark");
+  if (typeof document === "undefined") return;
+  document.documentElement.classList.toggle("dark", theme === "dark");
   // Aggiorna meta theme-color (status bar PWA / Chrome mobile)
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]:not([media])');
   if (meta) {
@@ -62,46 +39,37 @@ export type UseThemeResult = {
 };
 
 /**
- * Gestione tema: legge preferenza salvata o di sistema, applica la classe
- * `dark` su <html>, sincronizza il meta `theme-color`. SSR-safe: durante
- * l'idratazione restituisce "dark", lo stesso tema del markup SSR
- * (`<html class="dark">` in RootShell).
+ * Legge lo store condiviso del tema. SSR-safe: durante il rendering lato server
+ * e l'idratazione restituisce sempre "dark", coerente con `<html class="dark">`
+ * in RootShell, per evitare hydration mismatch.
  */
 export function useTheme(): UseThemeResult {
-  // SSR-safe: parto sempre dai default per evitare hydration mismatch.
-  // La preferenza salvata viene letta subito dopo l'idratazione.
-  const [mode, setModeState] = useState<ThemeMode>("system");
-  const [synced, setSynced] = useState(false);
   const hydrated = useHydrated();
-  if (hydrated && !synced) {
-    setSynced(true);
-    setModeState(readMode());
-  }
+  const snapshot = useSyncExternalStore(
+    themeStore.subscribe,
+    themeStore.getSnapshot,
+    () => SERVER_SNAPSHOT,
+  );
+  const current = hydrated ? snapshot : SERVER_SNAPSHOT;
 
-  // Segue prefers-color-scheme in tempo reale; sul server vale "dark".
-  const systemDark = useSyncExternalStore(subscribeSystemTheme, systemPrefersDark, () => true);
-  const theme = resolveTheme(mode, systemDark);
+  return {
+    theme: current.theme,
+    mode: current.mode,
+    setMode: themeStore.setMode,
+    toggle: themeStore.toggle,
+  };
+}
 
-  // Applica il tema su DOM solo dopo aver letto la preferenza reale: fino ad
-  // allora resta la classe `dark` del markup SSR.
+/**
+ * Sincronizza classe `dark` su `<html>` e meta `theme-color` con lo store del
+ * tema. Montato una sola volta in RootShell così anche 404 ed errori rispettano
+ * la preferenza salvata o di sistema.
+ */
+export function useThemeSync(): void {
+  const hydrated = useHydrated();
+  const { theme } = useTheme();
+
   useEffect(() => {
-    if (synced) applyTheme(theme);
-  }, [synced, theme]);
-
-  const setMode = useCallback((m: ThemeMode) => {
-    setModeState(m);
-    if (!isBrowser) return;
-    try {
-      if (m === "system") window.localStorage.removeItem(STORAGE_KEY);
-      else window.localStorage.setItem(STORAGE_KEY, m);
-    } catch {
-      /* ignore quota / privacy */
-    }
-  }, []);
-
-  const toggle = useCallback(() => {
-    setMode(theme === "dark" ? "light" : "dark");
-  }, [theme, setMode]);
-
-  return { theme, mode, setMode, toggle };
+    if (hydrated) applyTheme(theme);
+  }, [hydrated, theme]);
 }

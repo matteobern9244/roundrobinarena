@@ -275,6 +275,7 @@ export function assignFirstServer(
 /** Cambia i nomi mantenendo i risultati: `names[i]` è il nuovo nome del giocatore in posizione `i`. */
 export function renamePlayers(state: TournamentState, names: readonly string[]): TournamentState {
   if (names.length !== state.players.length) return state;
+  if (names.every((name, seat) => name === state.players[seat])) return state;
   const renamed = new Map(state.players.map((old, seat) => [old, names[seat]]));
   const nameOf = (old: string) => renamed.get(old) ?? old;
   return {

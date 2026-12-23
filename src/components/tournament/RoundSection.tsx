@@ -1,4 +1,4 @@
-import { memo, useMemo } from "react";
+import { memo, useMemo, type CSSProperties } from "react";
 
 import { MatchRow } from "@/components/tournament/MatchRow";
 import { roundSectionId } from "@/lib/round-section";
@@ -106,8 +106,17 @@ function RoundBody(props: RoundBodyProps) {
         <div className="flex items-center gap-2 border-b border-border bg-surface-1 px-4 py-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
           <span aria-hidden>🛋️</span>
           <span>Riposa:</span>
-          <span className="player-dot" style={{ backgroundColor: colorOf(colors, resting) }} />
-          <span style={{ color: colorOf(colors, resting) }}>{resting}</span>
+          <span
+            aria-hidden="true"
+            className="player-dot"
+            style={{ backgroundColor: colorOf(colors, resting) }}
+          />
+          <span
+            className="player-ink"
+            style={{ "--player-color": colorOf(colors, resting) } as CSSProperties}
+          >
+            {resting}
+          </span>
         </div>
       )}
       {matches.map((match) => (

@@ -27,9 +27,9 @@ export function OfflineBadge() {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed left-1/2 z-50 -translate-x-1/2 rounded-full border border-neon-gold/60 bg-card/90 px-3 py-1 text-[10px] font-black uppercase tracking-[0.3em] text-neon-gold shadow-lg backdrop-blur"
+      className="pointer-events-none fixed right-[60px] z-[60] rounded-full border border-neon-gold/60 bg-card px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.2em] text-neon-gold shadow-lg sm:right-16"
       style={{
-        top: "calc(env(safe-area-inset-top, 0px) + 8px)",
+        top: "calc(env(safe-area-inset-top, 0px) + 18px)",
         boxShadow: "0 0 12px color-mix(in oklab, var(--neon-gold) 50%, transparent)",
       }}
     >

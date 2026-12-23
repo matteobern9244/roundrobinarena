@@ -132,12 +132,13 @@ subito, e l'eventuale avviso di salvataggio fallito si toglie perché memoria e 
 
 ## Tema
 
-Hook `useTheme` (`src/hooks/useTheme.ts`):
+Store condiviso fuori da React (`src/lib/theme-store.ts`), letto tramite l'hook `useTheme` (`src/hooks/useTheme.ts`, basato su `useSyncExternalStore`):
 
 - Stati: `system | dark | light`.
 - Default iniziale: `system` → risolto via `matchMedia('(prefers-color-scheme: dark)')`.
-- Persistenza in `localStorage` come `pp-theme`.
-- Inizializzazione SSR-safe: parte sempre con default `system / dark`, poi sincronizza dopo idratazione per evitare "null is not an object" su mobile.
+- Persistenza in `localStorage` come `pp-theme`; le schede restano sincronizzate tramite l'evento `storage`.
+- Sincronizzazione centralizzata: il componente foglia `<ThemeSync />` in `RootShell` (`src/components/RootLayout.tsx`, tramite `useThemeSync`) aggiorna la classe `dark` su `<html>` e il meta `theme-color` su tutte le rotte, incluse 404 (`NotFoundComponent`) ed errore (`DefaultErrorComponent`).
+- Inizializzazione SSR-safe: sul server e durante l'idratazione `useTheme` restituisce sempre `system / dark` (coerente con `<html class="dark">` in `RootShell`), evitando hydration mismatch.
 
 Non c'è uno script anti-FOUC: il markup SSR parte con `<html class="dark">` e il tema salvato si applica subito dopo l'idratazione, quindi con il tema chiaro c'è un breve passaggio dal tema scuro.
 

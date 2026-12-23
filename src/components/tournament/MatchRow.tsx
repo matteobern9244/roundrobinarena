@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type CSSProperties } from "react";
 
 import {
   currentServer,
@@ -18,11 +18,14 @@ export const MatchRow = memo(function MatchRow(props: Props) {
 
   return (
     <div className={`match-card ${winner ? "is-done" : ""}`}>
-      <div className="player-side">
-        <span className="player-dot" style={{ backgroundColor: color1 }} />
-        <ServeBall match={match} side="p1" onAssignServer={onAssignServer} />
+      <div className="player-side match-p1">
+        <span aria-hidden="true" className="player-dot" style={{ backgroundColor: color1 }} />
         <PlayerName name={p1} color={color1} isWinner={winner === p1} />
         {winner === p1 && <span aria-hidden>🏆</span>}
+      </div>
+
+      <div className="match-serve-1">
+        <ServeBall match={match} side="p1" onAssignServer={onAssignServer} />
       </div>
 
       <div className="score-zone">
@@ -43,11 +46,14 @@ export const MatchRow = memo(function MatchRow(props: Props) {
         />
       </div>
 
-      <div className="player-side right">
+      <div className="match-serve-2">
+        <ServeBall match={match} side="p2" onAssignServer={onAssignServer} />
+      </div>
+
+      <div className="player-side right match-p2">
         {winner === p2 && <span aria-hidden>🏆</span>}
         <PlayerName name={p2} color={color2} isWinner={winner === p2} />
-        <ServeBall match={match} side="p2" onAssignServer={onAssignServer} />
-        <span className="player-dot" style={{ backgroundColor: color2 }} />
+        <span aria-hidden="true" className="player-dot" style={{ backgroundColor: color2 }} />
       </div>
     </div>
   );
@@ -76,7 +82,7 @@ function ServeBall({ match, side, onAssignServer }: ServeBallProps) {
 
   if (currentServer(match) !== side) return null;
   return (
-    <span className="serve-ball animate-fade-in" aria-label={`Al servizio: ${player}`}>
+    <span role="img" className="serve-ball animate-fade-in" aria-label={`Al servizio: ${player}`}>
       🏓
     </span>
   );
@@ -84,7 +90,10 @@ function ServeBall({ match, side, onAssignServer }: ServeBallProps) {
 
 function PlayerName({ name, color, isWinner }: { name: string; color: string; isWinner: boolean }) {
   return (
-    <span className="player-name" style={{ color: isWinner ? color : undefined }}>
+    <span
+      className={`player-name ${isWinner ? "player-ink" : ""}`}
+      style={isWinner ? ({ "--player-color": color } as CSSProperties) : undefined}
+    >
       {name}
     </span>
   );
@@ -110,14 +119,14 @@ function ScoreInput({ match, side, field, color, onScoreChange }: ScoreInputProp
       aria-label={`Punteggio ${player}`}
       value={match[field]}
       onChange={(e) => onScoreChange(match, field, e.target.value)}
-      className={`score-input ${isLoser ? "is-loser" : ""}`}
+      className={`score-input ${isLoser ? "is-loser" : ""} ${isWinner ? "player-ink" : ""}`}
       style={
         isWinner
-          ? {
+          ? ({
+              "--player-color": color,
               borderColor: color,
-              color,
               boxShadow: `0 0 12px color-mix(in oklab, ${color} 33%, transparent)`,
-            }
+            } as CSSProperties)
           : undefined
       }
     />

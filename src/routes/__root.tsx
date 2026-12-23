@@ -4,14 +4,15 @@ import { NotFoundComponent } from "@/components/NotFoundComponent";
 import { RootComponent, RootShell } from "@/components/RootLayout";
 import appCss from "../styles.css?url";
 
+const SITE_URL = "https://roundrobinarena.vercel.app";
+
 export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
       {
         name: "viewport",
-        content:
-          "width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no",
+        content: "width=device-width, initial-scale=1, viewport-fit=cover",
       },
       { title: "Ping Pong Tournament — All vs All" },
       {
@@ -21,7 +22,7 @@ export const Route = createRootRoute({
       },
       // PWA / theming
       { name: "theme-color", content: "#0a0a14" },
-      { name: "color-scheme", content: "dark" },
+      { name: "color-scheme", content: "light dark" },
       { name: "application-name", content: "Ping Pong" },
       // iOS standalone
       { name: "apple-mobile-web-app-capable", content: "yes" },
@@ -37,9 +38,9 @@ export const Route = createRootRoute({
           "Torneo round-robin con giocatori configurabili, classifica live e gestione automatica dei numeri dispari.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:image", content: "/icon-512.png" },
+      { property: "og:image", content: `${SITE_URL}/icon-512.png` },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:image", content: "/icon-512.png" },
+      { name: "twitter:image", content: `${SITE_URL}/icon-512.png` },
       { name: "twitter:title", content: "Ping Pong Tournament — All vs All" },
     ],
     links: [

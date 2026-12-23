@@ -66,7 +66,7 @@ export function PasteNames({ onAdd, onReplace }: Props) {
       <button
         type="button"
         onClick={() => setIsOpen(false)}
-        className="w-full py-2 text-[11px] font-bold text-muted-foreground"
+        className="min-h-11 w-full py-2 text-[11px] font-bold text-muted-foreground hover:text-foreground"
       >
         Annulla
       </button>

@@ -22,7 +22,13 @@ type Props = {
 };
 
 export function PlayersEditor({ draft, onChange }: Props) {
-  const error = validatePlayers(draftNames(draft));
+  const names = draftNames(draft);
+  const error = validatePlayers(names);
+  const nameCounts = new Map<string, number>();
+  for (const name of names) {
+    const key = name.trim().toLowerCase();
+    if (key) nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1);
+  }
   const [outcome, setOutcome] = useState<string | null>(null);
   /** La riga appena aggiunta prende il cursore, così i nomi si scrivono uno dietro l'altro. */
   const [newRowId, setNewRowId] = useState<number | null>(null);
@@ -66,18 +72,23 @@ export function PlayersEditor({ draft, onChange }: Props) {
   return (
     <div className="space-y-3">
       <ul className="space-y-2" onKeyDown={handleKeyDown} onPaste={handlePaste}>
-        {draft.rows.map((row, index) => (
-          <PlayerRow
-            key={row.id}
-            row={row}
-            position={index + 1}
-            color={playerColor(index)}
-            hasFocus={row.id === newRowId}
-            canRemove={draft.rows.length > MIN_PLAYERS}
-            onRename={rename}
-            onRemove={remove}
-          />
-        ))}
+        {draft.rows.map((row, index) => {
+          const trimmed = row.name.trim();
+          const isInvalid = trimmed === "" || (nameCounts.get(trimmed.toLowerCase()) ?? 0) > 1;
+          return (
+            <PlayerRow
+              key={row.id}
+              row={row}
+              position={index + 1}
+              color={playerColor(index)}
+              hasFocus={row.id === newRowId}
+              canRemove={draft.rows.length > MIN_PLAYERS}
+              isInvalid={isInvalid}
+              onRename={rename}
+              onRemove={remove}
+            />
+          );
+        })}
       </ul>
 
       <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2">
@@ -87,10 +98,16 @@ export function PlayersEditor({ draft, onChange }: Props) {
         <PasteNames onAdd={insert(addNames)} onReplace={insert(replaceNames)} />
       </div>
 
-      <p role="status" className="text-xs font-bold tracking-wide text-muted-foreground">
-        {outcome}
-      </p>
-      {error && <p className="text-xs font-bold tracking-wide text-destructive">⚠ {error}</p>}
+      {outcome && (
+        <p role="status" className="text-xs font-bold tracking-wide text-muted-foreground">
+          {outcome}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-xs font-bold tracking-wide text-destructive">
+          ⚠ {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -101,14 +118,15 @@ type PlayerRowProps = {
   color: string;
   hasFocus: boolean;
   canRemove: boolean;
+  isInvalid: boolean;
   onRename: (id: number, name: string) => void;
   onRemove: (id: number) => void;
 };
 
 const PlayerRow = memo(function PlayerRow(props: PlayerRowProps) {
-  const { row, position, color, hasFocus, canRemove, onRename, onRemove } = props;
+  const { row, position, color, hasFocus, canRemove, isInvalid, onRename, onRemove } = props;
   return (
-    <li className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2">
+    <li className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-1.5">
       <span aria-hidden className="roster-dot" style={{ color }} />
       <span className="min-w-6 text-xs font-bold tabular-nums text-muted-foreground">
         {String(position).padStart(2, "0")}
@@ -118,6 +136,7 @@ const PlayerRow = memo(function PlayerRow(props: PlayerRowProps) {
         value={row.name}
         autoFocus={hasFocus}
         aria-label={`Nome del giocatore ${position}`}
+        aria-invalid={isInvalid || undefined}
         placeholder={`Giocatore ${position}`}
         maxLength={MAX_NAME_LENGTH}
         enterKeyHint="next"
@@ -130,7 +149,7 @@ const PlayerRow = memo(function PlayerRow(props: PlayerRowProps) {
         onClick={() => onRemove(row.id)}
         disabled={!canRemove}
         aria-label={`Rimuovi ${row.name || `giocatore ${position}`}`}
-        className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md border border-border text-sm text-muted-foreground transition-colors hover:border-destructive hover:text-destructive disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-border disabled:hover:text-muted-foreground"
+        className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-md border border-border text-sm text-muted-foreground transition-colors hover:border-destructive hover:text-destructive disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-border disabled:hover:text-muted-foreground"
       >
         ✕
       </button>

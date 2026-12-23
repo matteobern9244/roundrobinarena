@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -103,40 +103,42 @@ function ActiveTournament(props: ActiveTournamentProps) {
       />
 
       <main className="mx-auto max-w-3xl px-3 py-5 sm:px-4 sm:py-6 safe-bottom">
-        {tab === "matches" && (
-          <MatchesView
-            players={players}
-            matches={matches}
-            completed={completed}
-            current={current}
-            openRounds={openRounds}
-            onToggleRound={toggleRound}
-            filterSeat={filterSeat}
-            onFilter={setFilterSeat}
-            onScoreChange={props.changeScore}
-            onAssignServer={props.assignServer}
-          />
-        )}
+        <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
+          {tab === "matches" && (
+            <MatchesView
+              players={players}
+              matches={matches}
+              completed={completed}
+              current={current}
+              openRounds={openRounds}
+              onToggleRound={toggleRound}
+              filterSeat={filterSeat}
+              onFilter={setFilterSeat}
+              onScoreChange={props.changeScore}
+              onAssignServer={props.assignServer}
+            />
+          )}
 
-        {tab === "standings" && (
-          <StandingsView
-            players={players}
-            matches={matches}
-            allDone={done === total && total > 0}
-          />
-        )}
+          {tab === "standings" && (
+            <StandingsView
+              players={players}
+              matches={matches}
+              allDone={done === total && total > 0}
+            />
+          )}
 
-        {tab === "players" && (
-          <PlayersTab
-            key={JSON.stringify(players)}
-            players={players}
-            hasResults={matches.length > 0}
-            onRename={props.renamePlayers}
-            onReplace={handleReplaceRoster}
-            onResetScores={handleResetScores}
-            onNewTournament={handleNewTournament}
-          />
-        )}
+          {tab === "players" && (
+            <PlayersTab
+              key={JSON.stringify(players)}
+              players={players}
+              hasResults={matches.length > 0}
+              onRename={props.renamePlayers}
+              onReplace={handleReplaceRoster}
+              onResetScores={handleResetScores}
+              onNewTournament={handleNewTournament}
+            />
+          )}
+        </div>
       </main>
 
       {/* Subito prima di «Salvato»: quando c'è, il CSS alza il messaggio sopra il pulsante. */}
@@ -203,7 +205,15 @@ function Header({
 
         {/* Riga 2: barra di progresso a tutta larghezza */}
         <div className="mb-2 flex items-center gap-2">
-          <div className="progress-bar flex-1">
+          <div
+            className="progress-bar flex-1"
+            role="progressbar"
+            aria-label="Avanzamento torneo"
+            aria-valuenow={pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuetext={`${done} di ${total} partite completate (${pct}%)`}
+          >
             <div className="progress-fill" style={{ width: `${pct}%` }} />
           </div>
           <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground tabular-nums">
@@ -211,20 +221,22 @@ function Header({
           </span>
         </div>
 
-        {/* Riga 3: tab scrollabili orizzontalmente */}
-        <div className="-mx-3 sm:-mx-4">
-          <div className="scrollbar-hidden flex items-center gap-1 overflow-x-auto px-3 sm:px-4">
-            {tabs.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => onTab(t.id)}
-                className={`nav-tab ${tab === t.id ? "active" : ""}`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+        {/* Riga 3: tab di navigazione */}
+        <div role="tablist" aria-label="Sezioni del torneo" className="flex items-center sm:gap-1">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              id={`tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              aria-controls={`panel-${t.id}`}
+              onClick={() => onTab(t.id)}
+              className={`nav-tab ${tab === t.id ? "active" : ""}`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -260,7 +272,12 @@ function StandingsView({
       {allDone && standings[0] && (
         <div className="champion-banner">
           🎉 Campione:{" "}
-          <span style={{ color: colorOf(colors, standings[0].player) }}>{standings[0].player}</span>{" "}
+          <span
+            className="player-ink"
+            style={{ "--player-color": colorOf(colors, standings[0].player) } as CSSProperties}
+          >
+            {standings[0].player}
+          </span>{" "}
           🎉
         </div>
       )}
@@ -298,8 +315,15 @@ function StandingsView({
                   </td>
                   <td className="px-2 py-2.5 sm:px-3 sm:py-3">
                     <div className="flex items-center gap-1.5 sm:gap-2">
-                      <span className="player-dot" style={{ backgroundColor: color }} />
-                      <span className="truncate text-xs font-bold sm:text-sm" style={{ color }}>
+                      <span
+                        aria-hidden="true"
+                        className="player-dot"
+                        style={{ backgroundColor: color }}
+                      />
+                      <span
+                        className="player-ink truncate text-xs font-bold sm:text-sm"
+                        style={{ "--player-color": color } as CSSProperties}
+                      >
                         {s.player}
                       </span>
                     </div>
@@ -354,8 +378,8 @@ function StandingsView({
                 {MEDALS[i] ?? <span className="text-muted-foreground">#{i + 1}</span>}
               </div>
               <div
-                className="mb-2 truncate text-center text-sm font-black sm:mb-3 sm:text-base"
-                style={{ color }}
+                className="player-ink mb-2 truncate text-center text-sm font-black sm:mb-3 sm:text-base"
+                style={{ "--player-color": color } as CSSProperties}
               >
                 {s.player}
               </div>
@@ -374,10 +398,10 @@ function StandingsView({
                 />
               </div>
               <div
-                className="text-center text-[9px] font-bold uppercase tracking-widest sm:text-[10px]"
-                style={{ color }}
+                className="player-ink text-center text-[9px] font-bold uppercase tracking-widest sm:text-[10px]"
+                style={{ "--player-color": color } as CSSProperties}
               >
-                {winRate}% win rate
+                {winRate}% vittorie
               </div>
             </div>
           );

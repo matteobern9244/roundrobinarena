@@ -87,7 +87,7 @@ export function SetupPage() {
         ⚡ Inizia Torneo
       </button>
 
-      <footer className="text-center text-[10px] uppercase tracking-widest text-muted-foreground/60">
+      <footer className="text-center text-[10px] uppercase tracking-widest text-muted-foreground">
         I dati restano solo sul tuo dispositivo
       </footer>
     </main>

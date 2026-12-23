@@ -6,9 +6,9 @@
  *  - siamo dentro un iframe (pagina incorporata altrove)
  *  - l'URL contiene ?sw=off (kill switch)
  *
- * In produzione e nelle preview Vercel il SW e' attivo: le preview servono
- * proprio a verificare l'offline prima del rilascio. Nei contesti bloccati i
- * Service Worker esistenti vengono deregistrati per evitare cache stantie.
+ * In produzione il SW è attivo; in locale l'offline si verifica con la build
+ * di produzione (`npm run build`). Nei contesti bloccati i Service Worker
+ * esistenti vengono deregistrati per evitare cache stantie.
  */
 
 let initialized = false;

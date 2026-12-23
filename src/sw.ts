@@ -11,7 +11,7 @@ const HTML_CACHE = "html-pages-v3";
 const ASSET_CACHE = "assets-v3";
 const IMG_CACHE = "images-fonts-v3";
 
-// Rotte dell'app: l'HTML è generato dal server (SSR su Cloudflare Workers),
+// Rotte dell'app: l'HTML è generato dal server (SSR con Nitro/Vercel),
 // quindi non è nel precache manifest e va scaricato attivamente.
 const APP_SHELLS = ["/", "/tournament"];
 

@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "Ping Pong Tournament",
   "short_name": "Ping Pong",
   "description": "Torneo di ping pong all vs all con classifica live e salvataggio automatico.",

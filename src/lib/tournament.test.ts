@@ -387,6 +387,7 @@ describe("modifiche al torneo", () => {
     ["palla a partita conclusa", () => assignFirstServer(state, annaDario, "p1")],
     ["palla gia' assegnata allo stesso", () => assignFirstServer(state, brunoCarla, "p2")],
     ["rinomina con un numero diverso di nomi", () => renamePlayers(state, ["Anna"])],
+    ["rinomina con gli stessi nomi", () => renamePlayers(state, [...roster])],
   ])("%s: il torneo resta identico", (_caso, change) => {
     expect(change()).toBe(state);
   });
