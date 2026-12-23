@@ -1,6 +1,6 @@
 # Piano — Giocatori senza limite, correzioni e audit
 
-Stato al 2026-12-23. Branch di lavoro: `wip-giocatori-illimitati`, partito da `develop`. F1, F2, F3, F4a, F4b e F5 sono chiuse; resta solo la chiusura finale del branch (cancellazione di `bozza/` e controllo documenti) prima di unire a `develop`.
+Stato al 2026-12-23. Branch di lavoro: `wip-giocatori-illimitati`, partito da `develop`. Tutte le fasi (F1, F2, F3, F4a, F4b, F5) e la chiusura finale del branch sono complete; il branch `wip-giocatori-illimitati` è pronto per il merge su `develop`.
 
 ## Richiesta e decisioni di Matteo (2026-12-21)
 
@@ -18,7 +18,7 @@ Audit e controllo delle vulnerabilità, migliorie, nessun limite al numero di gi
 | F1   | Logica, salvataggio e rosa: portare in `src/` le bozze di `lib`, hook, editor, incolla elenco, tab Giocatori; adattare setup e pagina torneo; via il limite, minimo 2 | ✅ 2026-12-22, vedi «F1 — Prove» |
 | F2   | Turni richiudibili, filtro per giocatore e prestazioni con 12, 40, 100 e 200 giocatori                                                                                | ✅ 2026-12-23, vedi «F2 — Prove» |
 | F3   | Dipendenze: chiudere i 6 avvisi di `npm audit`, Nitro 3.0.261211-rc, il resto all'ultima versione compatibile                                                         | ✅ 2026-12-23, vedi «F3 — Prove» |
-| F4a  | Audit: verificare le relazioni in `bozza/audit/` (`sicurezza`, `molti-giocatori`) e completare le aree mancanti (`pwa-offline`, `interfaccia`), senza toccare codice  | ✅ 2026-12-23, vedi «F4a — Prove ed esito audit» |
+| F4a  | Audit: verificare le relazioni di audit (`sicurezza`, `molti-giocatori`) e completare le aree mancanti (`pwa-offline`, `interfaccia`), senza toccare codice  | ✅ 2026-12-23, vedi «F4a — Prove ed esito audit» |
 | F4b  | Correzioni dei rilievi confermati dalla F4a e dei punti UI/testi già raccolti, con verifica nel browser                                                               | ✅ 2026-12-23, vedi «F4b — Prove» |
 | F5   | PWA (avviso di aggiornamento, offline) e header di sicurezza                                                                                                          | ✅ 2026-12-23, vedi «F5 — Prove» |
 
@@ -60,7 +60,7 @@ cifra; 100 giocatori 64.806 elementi e 64 ms, con picchi di 158.
 - Uno store unico letto con `useSyncExternalStore`: salvataggio fallito visibile, schede allineate.
 - Ogni riga della rosa ha un id proprio: distingue la rinomina dal cambio di rosa.
 
-**Formato di salvataggio, deciso il 2026-12-22** (rilievo 3 di `bozza/audit/molti-giocatori.md`, confermato
+**Formato di salvataggio, deciso il 2026-12-22** (rilievo 3 della relazione di audit `molti-giocatori`, confermato
 eseguendo la logica di oggi sui formati possibili, 12 giocatori e 3 partite giocate):
 
 | Formato salvato                                    | Contatore | Punteggi visibili | Un punteggio nuovo resta |
@@ -130,9 +130,9 @@ Scelte tecniche:
 - Il pulsante rispetta `safe-bottom` e non deve coprire né l'ultima riga né «Salvato». Lo scorrimento usa
   `scrollIntoView` con `scroll-margin-top` pari all'intestazione fissa, che cresce se c'è l'avviso di salvataggio
   fallito; con `prefers-reduced-motion` niente animazione.
-- `bozza/src/components/tournament/MatchesView.tsx` è **incompleta**: mancano `ServeBall`, `PlayerName`,
-  `ScoreInput` (dal `MatchRow` attuale), filtro, pulsante e gli stili `round-header.is-toggle`, `round-chevron`,
-  `round-tag`. Il suo stato dei turni aperti va spostato come detto sopra. Portata in `src/`, si toglie da `bozza/`.
+- La bozza iniziale di `MatchesView.tsx` era **incompleta**: mancavano `ServeBall`, `PlayerName`,
+  `ScoreInput` (dal `MatchRow` precedente), filtro, pulsante e gli stili `round-header.is-toggle`, `round-chevron`,
+  `round-tag`. Il suo stato dei turni aperti è stato spostato come detto sopra e il file portato in `src/`.
 - Prestazioni da misurare con la build di produzione a 390 px, con 12, 40, 100 e 200 giocatori: elementi nel DOM e
   tempo per cifra, da confrontare con le misure di partenza qui sopra.
 
@@ -282,14 +282,14 @@ serve più; e l'avviso su `inlineDynamicImports` durante la build.
 Scelte di Matteo (2026-12-23):
 
 - **Divisione in due sessioni**:
-  - **F4a** (solo verifica e audit, senza modificare codice applicativo): verificare ogni rilievo delle relazioni già pronte in `bozza/audit/` e completare le due aree mancanti (`pwa-offline`, `interfaccia`), producendo l'elenco definitivo dei rilievi confermati per la F4b.
+  - **F4a** (solo verifica e audit, senza modificare codice applicativo): verificare ogni rilievo delle relazioni di audit già pronte (`sicurezza`, `molti-giocatori`) e completare le due aree mancanti (`pwa-offline`, `interfaccia`), producendo l'elenco definitivo dei rilievi confermati per la F4b.
   - **F4b** (correzioni e verifica nel browser): correggere i rilievi confermati dalla F4a e i punti UI/testi già raccolti sotto, con cancelli verdi e prove nel browser (360, 390, 430 px nei due temi).
-- **Cambio rosa a torneo iniziato** (domanda aperta in `bozza/audit/molti-giocatori.md`): **resta come oggi** — aggiungere o togliere un giocatore azzera il torneo dopo conferma (non si conservano i punteggi cambiando i numeri di turno).
+- **Cambio rosa a torneo iniziato** (domanda aperta nella relazione di audit `molti-giocatori`): **resta come oggi** — aggiungere o togliere un giocatore azzera il torneo dopo conferma (non si conservano i punteggi cambiando i numeri di turno).
 
-Relazioni già pronte in `bozza/audit/` (**da verificare prima di correggere**):
+Relazioni di audit iniziali (**da verificare prima di correggere**):
 
-- `bozza/audit/sicurezza.md`: nessun difetto nuovo segnalato; ricetta header statici e CSP resta assegnata alla F5. Da verificare in F4a solo il punto fuori area su `og:image` e `twitter:image` relativi in `src/routes/__root.tsx`.
-- `bozza/audit/molti-giocatori.md`: 7 rilievi (3 di gravità alta). I rilievi 1, 3, 4, 5, 6 e 7 sono già stati affrontati in F1 e F2 e vanno solo confermati chiusi sul codice attuale; il rilievo 2 (contrasto nel tema chiaro) è confermato per la F4b (scelta di Matteo, 2026-12-22).
+- `sicurezza`: nessun difetto nuovo segnalato; ricetta header statici e CSP resta assegnata alla F5. Da verificare in F4a solo il punto fuori area su `og:image` e `twitter:image` relativi in `src/routes/__root.tsx`.
+- `molti-giocatori`: 7 rilievi (3 di gravità alta). I rilievi 1, 3, 4, 5, 6 e 7 sono già stati affrontati in F1 e F2 e vanno solo confermati chiusi sul codice attuale; il rilievo 2 (contrasto nel tema chiaro) è confermato per la F4b (scelta di Matteo, 2026-12-22).
 
 Aree senza relazione da analizzare in F4a:
 
@@ -311,12 +311,12 @@ Punti già raccolti (da confermare in F4a e correggere in F4b):
 
 ## F4a — Prove ed esito audit (2026-12-23)
 
-Verifica completa senza modifiche al codice applicativo (`src/`, `public/`, `package.json`, `vite.config.ts`, `tsconfig.json` intatti). Relazioni verificate salvate in `bozza/audit/`.
+Verifica completa senza modifiche al codice applicativo (`src/`, `public/`, `package.json`, `vite.config.ts`, `tsconfig.json` intatti). Esito delle quattro relazioni di audit verificate (poi rimosse con la cartella temporanea delle bozze di lavoro alla chiusura del branch):
 
-- **`molti-giocatori`** (`bozza/audit/molti-giocatori.md`): confermati **chiusi** dopo F1/F2 i rilievi 1, 3, 4, 5, 6 e 7 con riscontro puntuale su file e righe attuali. Confermato **aperto** il solo rilievo 2 (contrasto nel tema chiaro): tutti e 12 i `PLAYER_COLORS` sono sotto 4,5:1 (1,02–2,86 su `--surface-2`, 1,25–3,51 su `--card`) e anche i colori generati oltre 12 (`oklch(0.8 0.16 hue)`) scendono fino a 1,39/1,70. La correzione `color-mix` al 55% (`player-ink`) porta tutti i colori sopra 4,5:1 (minimo 4,72 su `--surface-2`, 5,80 su `--card`; 5,93/7,28 oltre 12).
-- **`sicurezza`** (`bozza/audit/sicurezza.md`): rieseguite le probe in-memory su copia isolata di `.output/server/index.mjs` (Nitro `3.0.261211-rc`, H3 `2.1.2`, srvx `1.0.11`). Confermato **nessun difetto nuovo** (CSRF 403 su `/_serverFn/*`, nessun stack/path leak, nessun open redirect/path traversal/XSS, 0 `.map`, `npm audit` a 0). Ricetta `routeRules` confermata invariata e valida sia per `node-server` (`createRouteRulesMiddleware` prima di `globalMiddleware`) sia per `vercel` (`generateBuildConfig` prima di `filesystem`). Confermata e promossa a F4b la nota su `og:image`/`twitter:image` relativi (`src/routes/__root.tsx:40,42`).
-- **`pwa-offline`** (`bozza/audit/pwa-offline.md`): verificati `src/sw.ts`, `src/pwa-register.ts`, `OfflineBadge.tsx`, `UpdatePrompt.tsx`, `vite.config.ts`, `public/manifest.webmanifest` e i file generati `.output/public/sw.js` e `virtual_pwa-register-*.js` (13 voci precache confermate su entrambi i preset). Separati 4 rilievi per F4b (`OfflineBadge` contrasto e sovrapposizione header, commento Cloudflare in `sw.ts:14`, commento preview in `pwa-register.ts:10-11`, `"id": "/"` in `manifest.webmanifest`) da 4 punti per F5 — tra cui l'**interazione critica scoperta**: con `registerType: "prompt"`, `precacheShellHtml` in `install` (`sw.ts:38-41`) sovrascriverebbe `html-pages-v3` con HTML nuovo mentre il vecchio SW è ancora attivo.
-- **`interfaccia`** (`bozza/audit/interfaccia.md`): verificati tutti i componenti e `src/styles.css` sul codice e nel browser integrato sulla build di produzione (`http://localhost:3000`) a **360×844**, **390×844** e **430×932** nei due temi (0 errori in console). Confermati tutti i punti già raccolti nel piano (nomi troncati a `18,5 px` / `G...` a 360 px e `33,5 px` / `Gio...` a 390 px; 3ª tab che esce di `+49 px` a 360 px e `+19 px` a 390 px; `TURNO 10` su 2 righe `57 px` con `✓ Completato` a 360 px; `.saved-toast` che copre `16 px` verticali dell'ultimo `.score-input` con `.jump-button` visibile; `animate-fade-in` assente nel CSS compilato; `DefaultErrorComponent` in inglese; `renamePlayers` che non restituisce `state` su nomi identici) più nuovi rilievi concreti: token neon/primary/footer sotto 4,5:1 nel tema chiaro, `maximum-scale=1, user-scalable=no` nel viewport, 404/errore sempre in tema scuro (`useTheme` montato solo in `ThemeToggle`), ruoli ARIA mancanti su tab/progressbar, `prefers-reduced-motion` su `champion-pulse`/`toast-in` e rifiniture a11y minori.
+- **`molti-giocatori`**: confermati **chiusi** dopo F1/F2 i rilievi 1, 3, 4, 5, 6 e 7 con riscontro puntuale su file e righe attuali. Confermato **aperto** il solo rilievo 2 (contrasto nel tema chiaro): tutti e 12 i `PLAYER_COLORS` sono sotto 4,5:1 (1,02–2,86 su `--surface-2`, 1,25–3,51 su `--card`) e anche i colori generati oltre 12 (`oklch(0.8 0.16 hue)`) scendono fino a 1,39/1,70. La correzione `color-mix` al 55% (`player-ink`) porta tutti i colori sopra 4,5:1 (minimo 4,72 su `--surface-2`, 5,80 su `--card`; 5,93/7,28 oltre 12).
+- **`sicurezza`**: rieseguite le probe in-memory su copia isolata di `.output/server/index.mjs` (Nitro `3.0.261211-rc`, H3 `2.1.2`, srvx `1.0.11`). Confermato **nessun difetto nuovo** (CSRF 403 su `/_serverFn/*`, nessun stack/path leak, nessun open redirect/path traversal/XSS, 0 `.map`, `npm audit` a 0). Ricetta `routeRules` confermata invariata e valida sia per `node-server` (`createRouteRulesMiddleware` prima di `globalMiddleware`) sia per `vercel` (`generateBuildConfig` prima di `filesystem`). Confermata e promossa a F4b la nota su `og:image`/`twitter:image` relativi (`src/routes/__root.tsx:40,42`).
+- **`pwa-offline`**: verificati `src/sw.ts`, `src/pwa-register.ts`, `OfflineBadge.tsx`, `UpdatePrompt.tsx`, `vite.config.ts`, `public/manifest.webmanifest` e i file generati `.output/public/sw.js` e `virtual_pwa-register-*.js` (13 voci precache confermate su entrambi i preset). Separati 4 rilievi per F4b (`OfflineBadge` contrasto e sovrapposizione header, commento Cloudflare in `sw.ts:14`, commento preview in `pwa-register.ts:10-11`, `"id": "/"` in `manifest.webmanifest`) da 4 punti per F5 — tra cui l'**interazione critica scoperta**: con `registerType: "prompt"`, `precacheShellHtml` in `install` (`sw.ts:38-41`) sovrascriverebbe `html-pages-v3` con HTML nuovo mentre il vecchio SW è ancora attivo.
+- **`interfaccia`**: verificati tutti i componenti e `src/styles.css` sul codice e nel browser integrato sulla build di produzione (`http://localhost:3000`) a **360×844**, **390×844** e **430×932** nei due temi (0 errori in console). Confermati tutti i punti già raccolti nel piano (nomi troncati a `18,5 px` / `G...` a 360 px e `33,5 px` / `Gio...` a 390 px; 3ª tab che esce di `+49 px` a 360 px e `+19 px` a 390 px; `TURNO 10` su 2 righe `57 px` con `✓ Completato` a 360 px; `.saved-toast` che copre `16 px` verticali dell'ultimo `.score-input` con `.jump-button` visibile; `animate-fade-in` assente nel CSS compilato; `DefaultErrorComponent` in inglese; `renamePlayers` che non restituisce `state` su nomi identici) più nuovi rilievi concreti: token neon/primary/footer sotto 4,5:1 nel tema chiaro, `maximum-scale=1, user-scalable=no` nel viewport, 404/errore sempre in tema scuro (`useTheme` montato solo in `ThemeToggle`), ruoli ARIA mancanti su tab/progressbar, `prefers-reduced-motion` su `champion-pulse`/`toast-in` e rifiniture a11y minori.
 - **Limiti dichiarati**: `page.evaluate`/`getComputedStyle` non disponibili nella sandbox del browser integrato (contrasti calcolati matematicamente e verificati visivamente, `animate-fade-in` verificata sul CSS compilato); `DefaultErrorComponent` e `OfflineBadge` verificati sul codice (non forzati crash né disconnessione live); Safari/iOS non provati (niente simulatore).
 
 ## F4b — Correzioni: decisioni
@@ -327,7 +327,7 @@ Scelte di Matteo (2026-12-23):
 2. **Contrasto nel tema chiaro**: scurire sia i colori giocatore (`player-ink` al 55%) sia i token neon (`--neon-cyan`, `--neon-lime`, `--neon-gold`) e `--primary` per arrivare `>= 4,5:1`, lasciando intatto il tema scuro.
 3. **Ambito F4b**: includere **tutti** i rilievi confermati emersi dall'audit F4a (alta, media e bassa gravità) insieme ai punti già raccolti.
 
-Elenco ordinato dei rilievi confermati da correggere in F4b (dettagli e prove in `bozza/audit/*.md`):
+Elenco ordinato dei rilievi confermati da correggere in F4b (dettagli e prove raccolti nella F4a):
 
 1. **[alta] Contrasto colori giocatore in tema chiaro** (`src/styles.css`, `MatchRow.tsx:86,119`, `RoundSection.tsx:110`, `TournamentPage.tsx:254,287,346,365`): `--ink-keep: 55%` (`:root`) / `100%` (`.dark`), `@utility player-ink`, applicata ai 7 punti di testo.
 2. **[alta] Contrasto token neon, `--primary` e footer in tema chiaro** (`src/styles.css:72,91-96`, `SetupPage.tsx:88`): scurire in `:root` `--neon-cyan`, `--neon-lime`, `--neon-gold` e `--primary` (`>= 4,5:1`, tema scuro invariato); rimuovere `/60` dal footer di `SetupPage.tsx:88`.
@@ -377,7 +377,7 @@ Scelte di Matteo (2026-12-23):
 1. **`UpdatePrompt` («Nuova versione disponibile`)**: pulsante «Aggiorna» (`min-h-11`) **più pulsante per chiudere/rimandare** durante una partita («Dopo» o `✕`, touch target `>= 44 px`), impilato correttamente sopra `.jump-button` (e coordinato con `.saved-toast`).
 2. **Header di sicurezza e CSP**: **CSP statica in `routeRules`** (applicata solo in build, `command === "build"`, per non interferire con `vite dev`; direttive `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`) insieme agli altri header statici (`x-content-type-options: nosniff`, `referrer-policy: strict-origin-when-cross-origin`, `permissions-policy: camera=(), microphone=(), geolocation=()`, `x-frame-options: DENY`, `cross-origin-opener-policy: same-origin`).
 
-Scelte tecniche (confermate in F4a — `bozza/audit/pwa-offline.md` e `bozza/audit/sicurezza.md`):
+Scelte tecniche (confermate nelle relazioni di audit F4a `pwa-offline` e `sicurezza`):
 
 - **Ciclo di aggiornamento SW (`vite.config.ts`, `src/sw.ts`)**:
   - Passare a `registerType: "prompt"` in `vite.config.ts` e rimuovere `self.skipWaiting()` da `install` in `src/sw.ts` (mantenendo solo il listener `message` `SKIP_WAITING`).
@@ -418,6 +418,9 @@ Chiusi i difetti 7 (`registerType: "prompt"` senza `skipWaiting()` in `install`,
   - **Console / CSP**: **0 errori JS** e **0 violazioni CSP** in tutte le prove (online e offline, prima e dopo l'aggiornamento).
 - **Non provato / limiti**: Safari e iOS (niente simulatore, per scelta).
 
-## Prima di unire a `develop`
+## Chiusura finale del branch (2026-12-23)
 
-Cancellare `bozza/` e controllare che README, `AGENTS.md`, `docs/` e `CHANGELOG.md` descrivano il risultato finale.
+- **Pulizia**: rimossa interamente la cartella temporanea delle bozze di lavoro (`git rm -r`), verificata l'assenza di dipendenze in codice, build e documentazione.
+- **Documentazione allineata**: aggiornati `README.md`, `AGENTS.md`, `docs/architecture.md`, `docs/tournament-logic.md`, `CHANGELOG.md` e questo piano allo stato finale dopo F1–F5, verificati tutti i link e l'assenza di riferimenti obsoleti o residui.
+- **Cancelli finali**: eseguiti sull'albero definitivo `npm run lint` (0 errori, 0 avvisi), `npm run typecheck`, `npm test` (181 test verdi su 10 file), `NITRO_PRESET=vercel npm run build` e `npm run build` con verifica di `sw.js` identico e precache completo (13 voci) in entrambi gli output.
+- **Pronto per `develop`**: verificato in sola lettura lo stato rispetto a `develop` senza conflitti di merge.

@@ -6,8 +6,8 @@ solo l'HTML iniziale.
 
 ## Stack
 
-- TanStack Start 1.x (React 19, TanStack Router file-based), Vite 8, Nitro 3, Tailwind CSS 4.
-- PWA con `vite-plugin-pwa` (strategia `injectManifest`, SW custom in `src/sw.ts`).
+- TanStack Start 1.x (React 19, TanStack Router file-based), Vite 8, Nitro 3 (`3.0.261211-rc`), Tailwind CSS 4.
+- PWA con `vite-plugin-pwa` (strategia `injectManifest`, `registerType: "prompt"`, SW custom in `src/sw.ts`).
 - Deploy su **Vercel** (preset Nitro `vercel`, scelto in automatico). Si pubblica solo da `main`:
   `vercel.json` (`git.deploymentEnabled`) spegne i deploy degli altri branch.
 - Test con Vitest; lint con ESLint 10 + Prettier.
@@ -29,7 +29,7 @@ NITRO_PRESET=vercel npm run build  # riproduce l'output Vercel → .vercel/outpu
 node .output/server/index.mjs      # prova la build di produzione su http://localhost:3000
 ```
 
-**Gate obbligatorio prima di ogni commit:** `lint` (zero errori), `typecheck`, `test`, `build`.
+**Gate obbligatorio prima di ogni commit:** `lint` (zero errori e zero avvisi), `typecheck`, `test`, `build`.
 
 ## File chiave
 
@@ -40,13 +40,16 @@ node .output/server/index.mjs      # prova la build di produzione su http://loca
 - `src/lib/roster-draft.ts`, `src/lib/player-names.ts` — bozza della rosa (rinomina o cambio) e
   lettura degli elenchi incollati.
 - `src/lib/open-rounds.ts`, `src/lib/player-filter.ts` — tab Partite oltre 12 giocatori: turni aperti e filtro.
+- `src/lib/theme-store.ts` — stato condiviso del tema (`pp-theme`), sincronizzato su tutte le rotte da `ThemeSync` in `RootLayout.tsx`.
+- `src/lib/sw-cache.ts` — helper puri per build id e coerenza cache HTML/asset del Service Worker.
 - `src/hooks/useTournament.ts`, `src/hooks/useTheme.ts`, `src/hooks/useHydrated.ts` — stato e
-  lettura di API browser dopo l'idratazione; `useFlash.ts` per il «Salvato» a tempo.
+  lettura di API browser dopo l'idratazione; `useFlash.ts` per il «Salvato» a tempo;
+  `useOpenRounds.ts` e `useRoundOutOfView.ts` per turni aperti e pulsante «Vai al turno in corso».
 - `src/routes/` — solo definizioni `Route` (`__root.tsx` con meta e link, `index.tsx`, `tournament.tsx`);
   i componenti delle pagine stanno in `src/components/` (`RootLayout`, `NotFoundComponent`,
-  `setup/SetupPage`, `tournament/TournamentPage`, `tournament/PlayersTab`).
+  `DefaultErrorComponent`, `setup/SetupPage`, `tournament/TournamentPage`, `tournament/PlayersTab`).
 - `src/sw.ts`, `src/pwa-register.ts` — Service Worker e registrazione.
-- `vite.config.ts` — integrazione Nitro + PWA (leggere i commenti prima di toccarla).
+- `vite.config.ts` — integrazione Nitro + PWA (`registerType: "prompt"`) + header di sicurezza HTTP e CSP in build (leggere i commenti prima di toccarla).
 - Documentazione: `docs/architecture.md`, `docs/tournament-logic.md`, `CHANGELOG.md`.
 
 ## Regole
@@ -57,7 +60,9 @@ node .output/server/index.mjs      # prova la build di produzione su http://loca
 - **React:** niente `setState` sincrono dentro `useEffect` (regola di react-hooks 7); per API
   browser usare `useSyncExternalStore` o `useHydrated`.
 - **Versioni:** dipendenze all'ultima versione compatibile. Eccezioni dichiarate: TypeScript resta
-  `~6.0` finché typescript-eslint non supporta la 7; `nitro` è in rc e resta a versione esatta.
+  `~6.0` finché typescript-eslint non supporta la 7; `nitro` è in rc e resta a versione esatta
+  (`3.0.261211-rc`); `overrides` in `package.json` è limitato a `workbox-build` (`glob` `^14.0.9`)
+  per la sicurezza.
 - **Verifica:** le modifiche visibili si provano nel browser; il layout mobile in emulazione
   (360–430px). Simulatore iOS solo su richiesta di Matteo.
 - **Lint pulito:** zero errori e zero avvisi. I file in `src/routes/` esportano solo `Route`; i

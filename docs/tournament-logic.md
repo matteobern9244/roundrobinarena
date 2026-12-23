@@ -13,7 +13,8 @@ Documenta le regole e gli algoritmi implementati in `src/lib/tournament.ts`.
 
 Dal tredicesimo giocatore `playerColor` genera il colore in `oklch(...)`, con tinte distanziate dall'angolo
 aureo: sempre lo stesso per la stessa posizione. Non essendo esadecimale, per la trasparenza si usa
-`color-mix`, mai un suffisso aggiunto al colore.
+`color-mix`, mai un suffisso aggiunto al colore. Nel tema chiaro il testo colorato usa la utility
+`player-ink` (`color-mix` con `--ink-keep: 55%`) per mantenere il contrasto `>= 4,5:1`.
 
 ## Generazione dei round (algoritmo di Berger)
 

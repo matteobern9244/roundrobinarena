@@ -21,9 +21,16 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e la v
 - **Tech refresh** di tutte le dipendenze: Vite 8.4, @vitejs/plugin-react 6.3, TanStack Start/Router ultime 1.x, Nitro 3.0.261211-rc (versione esatta, H3 2.1, srvx 1.0), Tailwind 4.3, vite-plugin-pwa 2 (+ `workbox-build`), React 19.3, lucide-react 1.94, ESLint 10.17, typescript-eslint 8.76, eslint-plugin-react-hooks 7, Vitest 5.1, TypeScript 6.0 (la 7 non è ancora supportata da typescript-eslint), @types/node 26.
 - Chiusi tutti i 6 avvisi di `npm audit`: aggiornate `cross-spawn` (7.1.2), `terser` (5.51.4) e `minimatch` (11.0.19 dove vulnerabile), più `overrides` in `package.json` limitato a `workbox-build` (`glob` `^14.0.9`).
 - Service Worker: generato una sola volta nella cartella servita dal preset Nitro, con precache completo (asset, icone, manifest).
-- `pwa-register.ts`: rimosse le guardie sugli host Lovable; il SW è attivo in produzione e nelle preview Vercel (kill switch `?sw=off` invariato).
+- `pwa-register.ts`: rimosse le guardie sugli host Lovable; il SW è attivo in produzione; in locale si verifica con la build di produzione (kill switch `?sw=off` invariato).
 - Hook `useTournament`, `useTheme` e `OfflineBadge` senza `setState` dentro gli effetti (regole di eslint-plugin-react-hooks 7): nuovo hook `useHydrated` basato su `useSyncExternalStore`.
 - Componente d'errore del router adeguato al tipo `unknown` dell'errore in TanStack Router.
+- **Contrasto tema chiaro (`>= 4,5:1`)**: colori giocatore adattati sul testo via `color-mix` (`--ink-keep: 55%`, utility `player-ink`), token neon (`--neon-cyan`, `--neon-lime`, `--neon-gold`) e `--primary` scuriti in `:root` (tema scuro invariato), footer del setup a piena leggibilità.
+- **Layout mobile (`360–430px`)**: `MatchRow` su 2 righe sotto `640px` (nomi completi sopra, punteggi e servizio sotto; 1 riga da `640px` in su); barra delle 3 tab distribuita equamente sotto `640px` con altezza minima `44px`; intestazione turni richiudibili compattata su 1 riga a `360px` anche dal turno 10 in poi.
+- **Store condiviso del tema** (`src/lib/theme-store.ts`) sincronizzato da `<ThemeSync />` in `RootShell`: il tema scelto o di sistema si applica su tutte le rotte, incluse 404 ed errore, e si sincronizza tra schede.
+- **Aggiornamento PWA su richiesta (`registerType: "prompt"`)**: rimosso `self.skipWaiting()` in `install`, avviso `UpdatePrompt` con pulsanti «Aggiorna» e «Dopo» (`min-h-11`) impilato senza sovrapposizioni sopra `.jump-button` e sotto `.saved-toast`.
+- **Coerenza offline del Service Worker** (`src/sw.ts`, `src/lib/sw-cache.ts`): prefetch delle shell HTML eseguito solo in `activate`, cache `html-pages-<build>` e `assets-<build>` isolate e ruotate per build, protezione `NetworkFirst` contro il mescolamento tra HTML nuovo e precache attivo, rimossa la route `StaleWhileRevalidate` ridondante su manifest e icone.
+- Testi di `DefaultErrorComponent` in italiano; etichetta `% vittorie` in Classifica; pulsanti 404, errore e modali con target tattile `>= 44px`; `OfflineBadge` riposizionato senza coprire titolo/logo.
+- Meta tag in `__root.tsx`: rimossi `maximum-scale=1` e `user-scalable=no` dal viewport, `color-scheme` impostato a `light dark`, `og:image` e `twitter:image` con URL assoluto; aggiunto `"id": "/"` in `public/manifest.webmanifest`.
 
 ### Added
 - **Filtro per giocatore** nella tab Partite, oltre 12 giocatori: le sue partite in ordine di turno, con il turno di riposo se la rosa è dispari.
@@ -34,6 +41,9 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e la v
 - Avviso nell'header quando il salvataggio non riesce, al posto di un «Salvato» non vero.
 - Test Vitest accanto ai file di `src/lib` e script `test` e `typecheck`.
 - `CLAUDE.md` con le regole di lavoro del progetto.
+- **Header di sicurezza HTTP e CSP** configurati in `vite.config.ts` tramite `nitro({ routeRules })` su tutte le rotte (`x-content-type-options`, `referrer-policy`, `permissions-policy`, `x-frame-options`, `cross-origin-opener-policy` e `content-security-policy` statica solo in build), attivi sia su `node-server` sia su Vercel.
+- Semantica ARIA su tab (`tablist`/`tab`/`tabpanel`, `aria-selected`, `aria-controls`), barra di progresso (`progressbar`), pallina al servizio (`role="img"`), pallini colore (`aria-hidden`) e messaggi di validazione rosa (`role="alert"`, `aria-invalid`, `role="status"`).
+- Animazione `animate-fade-in` per la pallina al servizio e disattivazione animazioni con `prefers-reduced-motion: reduce`.
 
 ### Removed
 - 48 componenti shadcn/ui inutilizzati (`src/components/ui/`), `src/hooks/use-mobile.tsx` e circa 40 dipendenze collegate (Radix UI, zod, recharts, react-hook-form, date-fns, ecc.).
@@ -48,6 +58,10 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e la v
 - Rimosso da `__root.tsx` un secondo blocco di meta tag in inglese (description, og:description, twitter:description) che sovrascriveva le descrizioni italiane.
 - Lint senza avvisi: i componenti delle pagine escono dai file di rotta (`src/components/RootLayout.tsx`, `NotFoundComponent.tsx`, `setup/SetupPage.tsx`, `tournament/TournamentPage.tsx`) e `DefaultErrorComponent` esce da `src/router.tsx`.
 - Documentazione corretta: lo script anti-FOUC del tema citato in README e `docs/architecture.md` non esiste più nel codice.
+- Con `registerType: "autoUpdate"` l'avviso «Nuova versione disponibile» non poteva comparire e la pagina si ricaricava da sola durante l'uso.
+- Sovrapposizione di «✓ Salvato» sull'ultima riga dei punteggi quando il pulsante «Vai al turno in corso» è visibile.
+- `renamePlayers` restituiva un nuovo stato anche con nomi identici: ora è idempotente.
+- Rimossi commenti residui su Cloudflare in `src/sw.ts` e sulle preview Vercel in `src/pwa-register.ts`.
 
 ### Notes
 - Il nuovo dominio è un'origine diversa: i tornei salvati su `roundrobinarena.lovable.app` non vengono trasferiti e la PWA installata dal vecchio indirizzo va reinstallata.

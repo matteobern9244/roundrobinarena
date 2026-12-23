@@ -25,7 +25,7 @@ produrre l'HTML iniziale: lo stato vive interamente nel browser.
 
 File-based routing in `src/routes/`:
 
-- `__root.tsx` — root route: meta SEO, OG, manifest PWA, icone, viewport con safe-area. Usa `RootShell` (documento `<html>`), `RootComponent` (layout) e `NotFoundComponent` da `src/components/`.
+- `__root.tsx` — root route: meta SEO, OG, manifest PWA, icone, viewport con safe-area. Usa `RootShell` (documento `<html>`), `RootComponent` (layout) e `NotFoundComponent` da `src/components/`; anche `DefaultErrorComponent` (usato in `src/router.tsx`) risiede in `src/components/`.
 - `index.tsx` — `/` setup torneo (`SetupPage`). Se trova uno stato salvato in `localStorage`, fa redirect automatico a `/tournament`.
 - `tournament.tsx` — `/tournament` torneo attivo (`TournamentPage`), con tab interne (Partite, Classifica, Giocatori).
 
@@ -149,8 +149,9 @@ Toggle UI: `src/components/ThemeToggle.tsx`. Presente sia in `/` (setup) sia in 
 `src/styles.css`:
 
 - Token `oklch` per colori semantici (`--background`, `--foreground`, `--primary`, `--muted`, ecc.).
-- Token neon arcade (`--neon-cyan`, `--neon-gold`, `--neon-lime`, ecc.).
-- Glow shadows e gradienti riutilizzabili (`--glow-cyan`, `.standings-row.is-top`).
+- Token neon arcade (`--neon-cyan`, `--neon-gold`, `--neon-lime`, ecc.), scuriti in `:root` (insieme a `--primary`) per mantenere il contrasto `>= 4,5:1` nel tema chiaro senza toccare il tema scuro.
+- Utility `@utility player-ink` (`color-mix` con `--ink-keep: 55%` in tema chiaro e `100%` in tema scuro) per garantire il contrasto `>= 4,5:1` su nomi e punteggi colorati per giocatore.
+- Glow shadows e gradienti riutilizzabili (`--glow-cyan`, `.standings-row.is-top`) e disattivazione delle animazioni sotto `@media (prefers-reduced-motion: reduce)`.
 - Utility safe-area (`safe-x`, `safe-top`, `safe-bottom`) per iPhone notch.
 
 **Regola**: non usare classi colore Tailwind dirette nei componenti. Sempre token semantici.
@@ -175,10 +176,11 @@ SW custom in `src/sw.ts` (strategia `injectManifest`), configurato in `vite.conf
 
 - L'app è SSR: non esiste un `/index.html` statico, quindi le shell HTML delle due rotte vengono
   scaricate e messe in cache dal SW solo in `activate` (mai in `install`), così un SW in attesa
-  non sovrascrive l'HTML del SW ancora attivo. Durante le navigazioni online, un HTML proveniente da
-  una build più nuova (con asset assenti dal precache attivo) non viene salvato nella cache HTML
-  corrente e avvia `registration.update()`, mantenendo la pagina coerente con la build attiva fino
-  a quando l'utente clicca «Aggiorna».
+  non sovrascrive l'HTML del SW ancora attivo. L'identificativo `<build>` e la verifica di coerenza
+  tra HTML e precache attivo sono affidati agli helper puri in `src/lib/sw-cache.ts`: durante le
+  navigazioni online, un HTML proveniente da una build più nuova (con asset assenti dal precache
+  attivo) non viene salvato nella cache HTML corrente e avvia `registration.update()`, mantenendo
+  la pagina coerente con la build attiva fino a quando l'utente clicca «Aggiorna».
 - Manifest e icone stanno già nel precache Workbox (`self.__WB_MANIFEST`), senza route runtime
   `StaleWhileRevalidate` ridondanti. Le cache `html-pages-*` e `assets-*` delle build precedenti
   vengono eliminate automaticamente in `activate`.

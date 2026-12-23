@@ -25,7 +25,7 @@ Web app per gestire un torneo di ping pong **all vs all** (round-robin) da 2 gio
 - **Rinomina giocatori a torneo in corso** mantenendo i punteggi.
 - **Azzera punteggi** (stessa rosa, stesso calendario) o **Nuovo torneo** (torna al setup), nella tab Giocatori.
 - **Persistenza automatica** in `localStorage` (`pp-tournament-v1`) con flash "Salvato"; se il salvataggio non riesce, un avviso resta visibile nell'header.
-- **Tema dual**: dark arcade (neon) + light arcade (colori vividi mantenuti). Default = sistema operativo. Toggle disponibile sia nel setup sia nell'header del torneo.
+- **Tema dual**: dark arcade (neon) + light arcade ad alto contrasto (colori giocatore e token neon calibrati per leggibilità >= 4,5:1). Default = sistema operativo, applicato su tutte le rotte (incluse 404 ed errore). Toggle disponibile sia nel setup sia nell'header del torneo.
 - **PWA offline-first**: dopo il primo caricamento online l'app funziona **completamente offline** grazie a un Service Worker (Workbox via `vite-plugin-pwa`). Manifest, icone, meta `apple-mobile-web-app`, viewport con safe-area per iPhone. Badge "OFFLINE" in header e toast "Nuova versione disponibile" con pulsanti «Aggiorna» (applica e ricarica) e «Dopo» (rimanda senza interrompere una partita). Il SW è attivo in produzione (in locale si verifica con la build di produzione); si disattiva con `?sw=off`.
 - **Mobile-first**: layout pensato per 360–430px, scala fino a desktop senza modifiche.
 
@@ -38,7 +38,7 @@ Web app per gestire un torneo di ping pong **all vs all** (round-robin) da 2 gio
 - **Tailwind CSS v4** via `@import` in `src/styles.css` con design tokens `oklch`.
 - **Nitro 3** per la build server; deploy su **Vercel**.
 - **Node.js 26 LTS** (`.nvmrc`) e **npm** come package manager.
-- **Vitest** per i test della logica torneo.
+- **Vitest** per i test (logica torneo, store, tema, cache SW e tab Partite).
 
 Nessun backend richiesto: tutto avviene client-side, l'SSR produce solo l'HTML iniziale.
 
@@ -117,7 +117,7 @@ npm run format
 1. **Setup**: scegli i giocatori, almeno 2 (puoi rinominarli, aggiungerli, rimuoverli o incollare un elenco). Vedi anteprima turni/partite.
 2. **Inizia torneo** → vai alla pagina `/tournament`.
 3. **Tab Partite**: inserisci i punteggi (0–11) per ogni match. Il vincitore (e la classifica) si aggiorna istantaneamente. Oltre 12 giocatori è aperto solo il turno in corso: gli altri si aprono con un tocco, e il filtro mostra le partite di un giocatore solo.
-4. **Tab Classifica**: tabella compatta + griglia 2-colonne con card colorate per giocatore, barra win-rate, medaglia per le prime tre posizioni.
+4. **Tab Classifica**: tabella compatta + griglia 2-colonne con card colorate per giocatore, barra percentuale vittorie, medaglia per le prime tre posizioni.
 5. **Tab Giocatori**: rinomina i partecipanti senza perdere i punteggi. Togliere o aggiungere qualcuno cambia la rosa e azzera il torneo, dopo una conferma.
 6. **Azzera punteggi** (tab Giocatori): cancella i punteggi, rosa e calendario restano gli stessi.
 7. **Nuovo torneo** (tab Giocatori): torna al setup e cancella lo stato salvato.
@@ -142,7 +142,8 @@ La preferenza è salvata in `localStorage` come `pp-theme`. Non c'è uno script 
 - [`docs/architecture.md`](./docs/architecture.md) — panoramica tecnica (routing, stato, persistenza, temi).
 - [`docs/tournament-logic.md`](./docs/tournament-logic.md) — algoritmo Berger e classifica.
 - [`docs/piano-migrazione-vercel.md`](./docs/piano-migrazione-vercel.md) — migrazione da Lovable a Vercel e tech refresh.
-- [`CLAUDE.md`](./CLAUDE.md) — regole di lavoro per Claude Code.
+- [`docs/piano-giocatori-illimitati.md`](./docs/piano-giocatori-illimitati.md) — piano, audit e prove del ramo giocatori senza limite.
+- [`AGENTS.md`](./AGENTS.md) — regole di lavoro per gli agenti (importato da `CLAUDE.md` e `GEMINI.md`).
 
 ---
 
