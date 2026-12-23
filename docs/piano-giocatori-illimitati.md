@@ -150,9 +150,11 @@ Precisazioni decise durante la fase:
 - **Cancelli** sull'albero finale: lint 0 errori e 0 avvisi, typecheck pulito, 162 test verdi su 162, build riuscita con
   15 voci nel precache. Le due in più sono file in cui la build ora divide il JavaScript (`rolldown-runtime`,
   `useNavigate`).
-- **Service Worker**: con Service Worker e cache della F1 attivi, `/` e `/tournament` caricano i file nuovi; uno solo
-  attivo, nessuno in attesa, precache di 15 voci su 15 senza residui, `/sw.js` 200 e identico a quello della build. A server
-  spento `/` e `/tournament` si aprono con il torneo.
+- **Service Worker**: partendo da Service Worker e cache della F1, su `/` e su `/tournament` lo stato finale è quello
+  giusto: file nuovi, un solo Service Worker attivo, nessuno in attesa, precache di 15 voci su 15 senza residui, `/sw.js`
+  200 e identico a quello della build. Il primissimo caricamento dopo il cambio non si è potuto osservare: alla prima
+  lettura la pagina risultava già ricaricata, probabilmente da sola (difetto 7). A server spento `/` e `/tournament` si
+  aprono con il torneo.
 - **12 giocatori**: l'HTML di `main` è identico a quello della F1 e così le posizioni di intestazione, turni e righe;
   niente filtro né pulsante.
 - **13 e 40 giocatori**, 390 px:
@@ -165,8 +167,10 @@ Precisazioni decise durante la fase:
   - filtro: ordine di turno, punteggi e palla da lì, rinomina seguita, cambio di rosa che azzera tutto;
   - turni aperti e filtro restano dopo la Classifica; dopo la ricarica è aperto solo il turno in corso;
   - nessuno scorrimento orizzontale a 360, 390 e 430 px; nessun errore in console.
-- **Non provato**: Safari e iOS (niente simulatore, per scelta) e l'impostazione reale di riduzione del movimento, che è
-  stata solo simulata.
+- **Non provato**: Safari e iOS (niente simulatore, per scelta); l'impostazione reale di riduzione del movimento, solo
+  simulata; il tempo fino al disegno sullo schermo, perché il browser integrato rallentava i fotogrammi. Una volta, a 40
+  giocatori e da tastiera, lo scorrimento del pulsante è partito in ritardo: due ripetizioni sono andate bene e la causa
+  sembra lo stesso rallentamento, ma non è verificata.
 
 Misure prima (F1) e dopo (F2): stesso script, stesso torneo giocato a metà, build di produzione, Mac, 390 px. Tempo
 dall'inserimento della cifra alla fine del layout, mediana e massimo di 24 cifre.
@@ -240,6 +244,11 @@ Prove richieste:
   `/` e `/tournament`, un giro rapido delle tre tab con 12 e 40 giocatori, console senza errori;
 - se `lucide-react` o `tw-animate-css` cambiano l'aspetto di qualcosa, si vede qui.
 
+Come provare il passaggio dal Service Worker della F2: prima di toccare le dipendenze, rifare la build e copiare `.output`
+fuori dal repository. Il browser integrato accetta i Service Worker solo dai server che avvia lui (`preview_start`,
+`prod-local`): si mette in `.output` la copia della F2, si apre l'app, si ferma il server, si rimette la build nuova e si riparte.
+`preview_start` apre `/` da solo: il primo caricamento va letto subito in quella scheda.
+
 Da guardare già che ci si è: se con il nuovo Nitro i test importano React anche con `vite.config.ts`, `vitest.config.ts` non
 serve più; e l'avviso su `inlineDynamicImports` durante la build.
 
@@ -256,6 +265,8 @@ di Matteo, 2026-12-22). Da guardare qui anche:
 - a 390 px i nomi si troncano quando c'è la palla da assegnare («Gioc…»: con molti nomi simili non si distinguono) e
   la terza tab esce dal bordo destro;
 - a 360 px l'intestazione dei turni richiudibili va su due righe dal turno 10 in poi: si legge, ma le altezze sono diverse;
+- oltre 12 giocatori, in fondo alla pagina e con il pulsante visibile, «Salvato» copre per un attimo i 16 px bassi dei
+  campi dell'ultima riga; il tocco passa comunque;
 - la classe `animate-fade-in` della pallina non esiste negli stili, quindi l'animazione non parte;
 - `renamePlayers` con nomi identici restituisce uno stato nuovo, contro quanto dice il commento sopra le modifiche al
   torneo; oggi l'interfaccia non ci arriva.
