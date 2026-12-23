@@ -16,7 +16,7 @@ Panoramica tecnica di **Round Robin Arena**.
 | Deploy target | Vercel (SSR come Vercel Function via preset Nitro `vercel`) |
 | Runtime | Node.js 26 LTS (`.nvmrc`, `engines`) |
 | Package manager | npm (`package-lock.json`) |
-| Test | Vitest, accanto ai file: logica (`src/lib/*.test.ts`) e markup della tab Partite (`.test.tsx`), senza DOM; `vitest.config.ts` tiene Nitro fuori dai test |
+| Test | Vitest, accanto ai file: logica (`src/lib/*.test.ts`) e markup della tab Partite (`.test.tsx`), senza DOM |
 
 Nessun backend, nessun database, nessuna autenticazione. Il rendering lato server serve solo a
 produrre l'HTML iniziale: lo stato vive interamente nel browser.
@@ -190,7 +190,7 @@ SW custom in `src/sw.ts` (strategia `injectManifest`), configurato in `vite.conf
    e manifest entrano nel precache.
 
 Dopo ogni modifica a build, routing o SW verificare: `sw.js` presente nella cartella servita,
-precache con 15 voci circa (asset + icone + manifest), `/sw.js` risponde 200, reload offline ok.
+precache con 13 voci circa (asset + icone + manifest), `/sw.js` risponde 200, reload offline ok.
 
 ### Registrazione condizionale
 

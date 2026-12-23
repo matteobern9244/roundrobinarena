@@ -1,6 +1,6 @@
 # Piano — Giocatori senza limite, correzioni e audit
 
-Stato al 2026-12-23. Branch di lavoro: `wip-giocatori-illimitati`, partito da `develop`. F1 e F2 sono chiuse; ciò che
+Stato al 2026-12-23. Branch di lavoro: `wip-giocatori-illimitati`, partito da `develop`. F1, F2 e F3 sono chiuse; ciò che
 resta in `bozza/` è materiale delle fasi successive, da cancellare prima di unire a `develop`.
 
 ## Richiesta e decisioni di Matteo (2026-12-21)
@@ -18,8 +18,9 @@ Audit e controllo delle vulnerabilità, migliorie, nessun limite al numero di gi
 | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
 | F1   | Logica, salvataggio e rosa: portare in `src/` le bozze di `lib`, hook, editor, incolla elenco, tab Giocatori; adattare setup e pagina torneo; via il limite, minimo 2 | ✅ 2026-12-22, vedi «F1 — Prove» |
 | F2   | Turni richiudibili, filtro per giocatore e prestazioni con 12, 40, 100 e 200 giocatori                                                                                | ✅ 2026-12-23, vedi «F2 — Prove» |
-| F3   | Dipendenze: chiudere i 6 avvisi di `npm audit`, Nitro 3.0.261211-rc, il resto all'ultima versione compatibile                                                         | ⬜                               |
-| F4   | Audit: verificare le relazioni già pronte, completare le aree mancanti, correggere                                                                                    | ⏳ sicurezza, molti-giocatori    |
+| F3   | Dipendenze: chiudere i 6 avvisi di `npm audit`, Nitro 3.0.261211-rc, il resto all'ultima versione compatibile                                                         | ✅ 2026-12-23, vedi «F3 — Prove» |
+| F4a  | Audit: verificare le relazioni in `bozza/audit/` (`sicurezza`, `molti-giocatori`) e completare le aree mancanti (`pwa-offline`, `interfaccia`), senza toccare codice  | ⏳ sicurezza, molti-giocatori    |
+| F4b  | Correzioni dei rilievi confermati dalla F4a e dei punti UI/testi già raccolti, con verifica nel browser                                                               | ⬜                               |
 | F5   | PWA (avviso di aggiornamento, offline) e header di sicurezza                                                                                                          | ⬜                               |
 
 ## Difetti trovati
@@ -252,15 +253,54 @@ fuori dal repository. Il browser integrato accetta i Service Worker solo dai ser
 Da guardare già che ci si è: se con il nuovo Nitro i test importano React anche con `vite.config.ts`, `vitest.config.ts` non
 serve più; e l'avviso su `inlineDynamicImports` durante la build.
 
-## F4 — Audit
+## F3 — Prove (2026-12-23)
 
-Relazioni consegnate: sicurezza, molti-giocatori, in `bozza/audit/`. **Non ancora verificate**: ogni rilievo va smentito o
-confermato prima di correggerlo. Sicurezza: nessun difetto nuovo, con la
-ricetta provata per gli header in `routeRules`. Molti giocatori: 7 rilievi, 3 di gravità alta. Aree senza relazione: pwa-offline, interfaccia.
+- **Versioni finali installate** (tutte pubblicate da almeno 3 giorni al 2026-12-23, verificate con `npm view <pacchetto> time` e installate con `--before=2026-12-20T10:00:00Z`):
+  - `nitro` `3.0.261211-rc` (esatta; porta `h3@2.1.2` e `srvx@1.0.11`), `vite` `8.4.4`, `@vitejs/plugin-react` `6.3.1`, `@tanstack/react-router` `1.171.0`, `@tanstack/react-start` `1.170.1`, `typescript-eslint` `8.76.0`, `eslint` `10.17.0`, `eslint-config-prettier` `10.2.0`, `prettier` `3.10.3`, `globals` `17.15.0`, `vitest` `5.1.2`, `@types/node` `26.6.12`, `@types/react` `19.3.4`, `lucide-react` `1.94.0`, `tailwind-merge` `3.7.3`, `tw-animate-css` `1.5.0`; `typescript` resta a `6.0.3` (`~6.0.3`).
+  - Sicurezza: `cross-spawn` `7.1.2`, `terser` `5.51.4`, `overrides` limitato a `workbox-build` con `glob` `^14.0.9` (installata `14.0.9`), `minimatch` `11.0.19` ovunque fosse nell'intervallo vulnerabile (`5.1.9` intatta sotto `filelist@1.0.6`).
+- **Audit e dipendenze**: `npm audit` → **0 vulnerabilità** (exit 0); `npm ls` → exit 0, nessun errore.
+- **`vitest.config.ts` e `inlineDynamicImports`**:
+  - Con Nitro `3.0.261211-rc` e Vite `8.4.4`, tutti i 162 test in 8 file (incluso `MatchesView.test.tsx`) passano anche con `vite.config.ts`: rimosso `vitest.config.ts` e tolto da `tsconfig.json`.
+  - L'avviso `inlineDynamicImports option is deprecated, please use codeSplitting: false instead` in build non dipende dalla nostra `vite.config.ts` (Nitro `3.0.261211-rc` lo converte già in `_build/rolldown.mjs`), ma da `vite-plugin-pwa@2.0.0` (`dist/vite-build-BGK4YAIU.js:109`) durante la compilazione di `src/sw.ts`: lasciato senza workaround.
+- **Cancelli** sull'albero finale (verdi dopo ogni passo 1, 2, 3 e 4):
+  - `npm run lint`: exit 0, 0 errori, 0 avvisi;
+  - `npm run typecheck`: exit 0;
+  - `npm test`: exit 0, 8 file su 8, 162 test verdi su 162;
+  - `NITRO_PRESET=vercel npm run build`: exit 0, `.vercel/output/static/sw.js` presente (27.064 byte), precache completo di **13 voci** (7 in `assets/`, 0 mancanti);
+  - `npm run build` (predefinita, eseguita per ultima): exit 0, `.output/public/sw.js` presente (27.064 byte), precache completo di **13 voci** (7 in `assets/`, 813,66 KiB, 0 mancanti). Rispetto alle 15 voci della F2, Vite `8.4.4` accorpa i due chunk `rolldown-runtime` e `useNavigate`.
+- **Browser** a 390×844 sulla build di produzione (`node .output/server/index.mjs`, `http://localhost:3000`):
+  - **Passaggio dal Service Worker F2**: partendo da sessione F2 con torneo salvato senza cancellare nulla, su `/tournament` e su `/` tutti gli asset nuovi della F3 (`styles-DSIl7t7l.css`, `index-fNiRqdzs.js`, `tournament-CNou-ZOx.js`, `routes-BKj0QRDV.js`, `useTournament-BuIy0vQd.js`, `virtual_pwa-register-DPgTaYJu.js`) sono comparsi già al **1° caricamento** (nessun file F2, nessun doppio reload); `/sw.js` risponde HTTP 200 (27.064 byte, identico a `.output/public/sw.js`) con tutti gli hash F3 e nessun hash F2.
+  - **Offline a server spento**: con il server spento e torneo salvato, sia `/tournament` sia `/` si aprono offline (HTTP 200, `/` reindirizza client-side a `/tournament`) con torneo intatto e asset F3, 0 errori.
+  - **12 giocatori**: tutti gli 11 turni aperti (66 partite nel DOM), nessun filtro per giocatore, nessun pulsante «Vai al turno in corso».
+  - **40 giocatori**: solo turno 1 aperto all'avvio; apertura/chiusura manuale del turno 2; inseriti punteggi e digitati `"1"` poi `"0"` (`"10"`) nell'ultima partita del turno 1 (il turno resta aperto, il campo mantiene il fuoco, si apre il turno 2 senza spostare la pagina); filtro per giocatore con elenco piatto e tag di turno; pulsante «Vai al turno in corso» riapparso fuori vista e funzionante; rinomina `P01` → `P01-Mod` senza conferma e con punteggi intatti; passaggio a Classifica e ritorno a Partite con turni aperti preservati.
+  - **Confronto visivo e console**: schermate F3 a 390 px identiche alla F2 nei due temi (scuro e chiaro), comprese le icone di `lucide-react`; **0 errori in console** in tutte le prove.
+- **Non provato / limiti**:
+  - il browser integrato (`webview_browser`) non espone `page.evaluate`, quindi lo stato interno di `navigator.serviceWorker.getRegistrations()` (conteggio `active`/`waiting`) e `caches.keys()` non è stato letto via JS — verificati indirettamente tramite `/sw.js` 200, asset F3 al 1° caricamento e apertura offline di `/` e `/tournament` a server spento;
+  - nel Passo 0 la schermata F2 di `/` in tema chiaro era uscita a larghezza desktop (1309 px), quindi il confronto 1:1 a 390 px copre `/` in tema scuro e `/tournament` (Partite e Classifica) in entrambi i temi;
+  - Safari e iOS (niente simulatore, per scelta).
 
-Il contrasto nel tema chiaro (rilievo 2 di `molti-giocatori`) si verifica e si corregge qui, non nella F2 (scelta
-di Matteo, 2026-12-22). Da guardare qui anche:
+## F4a / F4b — Audit: decisioni
 
+Scelte di Matteo (2026-12-23):
+
+- **Divisione in due sessioni**:
+  - **F4a** (solo verifica e audit, senza modificare codice applicativo): verificare ogni rilievo delle relazioni già pronte in `bozza/audit/` e completare le due aree mancanti (`pwa-offline`, `interfaccia`), producendo l'elenco definitivo dei rilievi confermati per la F4b.
+  - **F4b** (correzioni e verifica nel browser): correggere i rilievi confermati dalla F4a e i punti UI/testi già raccolti sotto, con cancelli verdi e prove nel browser (360, 390, 430 px nei due temi).
+- **Cambio rosa a torneo iniziato** (domanda aperta in `bozza/audit/molti-giocatori.md`): **resta come oggi** — aggiungere o togliere un giocatore azzera il torneo dopo conferma (non si conservano i punteggi cambiando i numeri di turno).
+
+Relazioni già pronte in `bozza/audit/` (**da verificare prima di correggere**):
+
+- `bozza/audit/sicurezza.md`: nessun difetto nuovo segnalato; ricetta header statici e CSP resta assegnata alla F5. Da verificare in F4a solo il punto fuori area su `og:image` e `twitter:image` relativi in `src/routes/__root.tsx`.
+- `bozza/audit/molti-giocatori.md`: 7 rilievi (3 di gravità alta). I rilievi 1, 3, 4, 5, 6 e 7 sono già stati affrontati in F1 e F2 e vanno solo confermati chiusi sul codice attuale; il rilievo 2 (contrasto nel tema chiaro) è confermato per la F4b (scelta di Matteo, 2026-12-22).
+
+Aree senza relazione da analizzare in F4a:
+
+- **`pwa-offline`**: ciclo di vita del Service Worker, strategie cache, prefetch shell SSR, fallback offline, `OfflineBadge`, `UpdatePrompt` (coordinando con quanto resta in F5).
+- **`interfaccia`**: layout mobile (360–430 px), accessibilità, contrasto nei due temi, stati vuoti/errore, coerenza testi.
+
+Punti già raccolti (da confermare in F4a e correggere in F4b):
+
+- contrasto nel tema chiaro (rilievo 2 di `molti-giocatori.md`);
 - testi del difetto 10: `DefaultErrorComponent` in inglese e il commento su Cloudflare in `src/sw.ts`;
 - a 390 px i nomi si troncano quando c'è la palla da assegnare («Gioc…»: con molti nomi simili non si distinguono) e
   la terza tab esce dal bordo destro;

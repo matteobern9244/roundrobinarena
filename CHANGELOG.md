@@ -18,7 +18,8 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e la v
 - Deploy Vercel solo da `main`: `vercel.json` (`git.deploymentEnabled`) spegne i deploy di `develop` e degli altri branch.
 - **Migrazione da Lovable/Cloudflare Workers a Vercel**: `vite.config.ts` esplicito (TanStack Start + Nitro 3 + React + Tailwind + PWA) al posto di `@lovable.dev/vite-tanstack-config`; rimossi `wrangler.jsonc` e `@cloudflare/vite-plugin`. Deploy via preset Nitro `vercel`.
 - **Node.js 26 LTS** (`.nvmrc`, `engines: 26.x`) e **npm** come unico package manager (rimossi `bun.lockb` e `bunfig.toml`; `package-lock.json` rigenerato).
-- **Tech refresh** di tutte le dipendenze: Vite 8, @vitejs/plugin-react 6, TanStack Start/Router ultime 1.x, Nitro 3.0.261103-rc (versione esatta), Tailwind 4.3, vite-plugin-pwa 2 (+ `workbox-build`), React 19.3, lucide-react 1.x, ESLint 10, typescript-eslint 8.73, eslint-plugin-react-hooks 7, TypeScript 6.0 (la 7 non è ancora supportata da typescript-eslint), @types/node 26.
+- **Tech refresh** di tutte le dipendenze: Vite 8.4, @vitejs/plugin-react 6.3, TanStack Start/Router ultime 1.x, Nitro 3.0.261211-rc (versione esatta, H3 2.1, srvx 1.0), Tailwind 4.3, vite-plugin-pwa 2 (+ `workbox-build`), React 19.3, lucide-react 1.94, ESLint 10.17, typescript-eslint 8.76, eslint-plugin-react-hooks 7, Vitest 5.1, TypeScript 6.0 (la 7 non è ancora supportata da typescript-eslint), @types/node 26.
+- Chiusi tutti i 6 avvisi di `npm audit`: aggiornate `cross-spawn` (7.1.2), `terser` (5.51.4) e `minimatch` (11.0.19 dove vulnerabile), più `overrides` in `package.json` limitato a `workbox-build` (`glob` `^14.0.9`).
 - Service Worker: generato una sola volta nella cartella servita dal preset Nitro, con precache completo (asset, icone, manifest).
 - `pwa-register.ts`: rimosse le guardie sugli host Lovable; il SW è attivo in produzione e nelle preview Vercel (kill switch `?sw=off` invariato).
 - Hook `useTournament`, `useTheme` e `OfflineBadge` senza `setState` dentro gli effetti (regole di eslint-plugin-react-hooks 7): nuovo hook `useHydrated` basato su `useSyncExternalStore`.
@@ -36,6 +37,7 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e la v
 
 ### Removed
 - 48 componenti shadcn/ui inutilizzati (`src/components/ui/`), `src/hooks/use-mobile.tsx` e circa 40 dipendenze collegate (Radix UI, zod, recharts, react-hook-form, date-fns, ecc.).
+- `vitest.config.ts`: non più necessario con Nitro 3.0.261211-rc e Vite 8.4 (i test girano direttamente con `vite.config.ts`).
 
 ### Fixed
 - Rinominare un giocatore a torneo in corso faceva sparire i punteggi dalla tab Partite e scartava quelli nuovi. I tornei già danneggiati si recuperano all'apertura.
